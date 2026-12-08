@@ -1,0 +1,15 @@
+{
+  "name": "can-tin-thuc-don",
+  "version": "2.0.0",
+  "description": "Web lên thực đơn căn tin cơm trưa, tính phần ăn 200g/phần, xuất ảnh gửi đi chợ và lưu trữ lịch sử rà soát",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}
