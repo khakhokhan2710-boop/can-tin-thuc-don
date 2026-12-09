@@ -1,11 +1,6 @@
 /* ==========================================================
-   APP.JS — LOGIC LÊN THỰC ĐƠN CĂN TIN & LƯU TRỮ DỮ LIỆU
-   Hỗ trợ:
-   - Tính 2 chiều Số kg <-> Số phần (mặc định 200g/phần)
-   - Tính theo đơn vị đếm (VD: 2 trứng/phần = 80 trứng / 40 phần)
-   - Món chỉ ghi tên (VD: Cơm tấm, Bánh mì, Canh bầu)
-   - Tự động lưu lên máy chủ (PostgreSQL / file dữ liệu) + dự phòng offline
-   - Rà soát lịch sử theo tháng / tìm món / xuất file Excel CSV
+   APP.JS — PHIÊN BẢN THUẦN ĐIỆN THOẠI (MOBILE-FIRST)
+   Gọn, sạch, dễ thao tác cho người lớn tuổi — đầy đủ tính năng
    ========================================================== */
 
 (function () {
@@ -24,7 +19,16 @@
     return `${y}-${m}-${day}`;
   }
 
-  // Dữ liệu dự phòng khi mở file offline không qua server
+  function shiftISO(isoDate, deltaDays) {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setDate(dt.getDate() + deltaDays);
+    const yy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    return `${yy}-${mm}-${dd}`;
+  }
+
   const FALLBACK_LIBRARY = [
     { id: 'lib_1', name: 'Thịt kho tiêu', category: 'Món mặn', mode: 'weight', amountPerPortion: 200, unitLabel: 'g' },
     { id: 'lib_2', name: 'Thịt kho trứng', category: 'Món mặn', mode: 'weight', amountPerPortion: 200, unitLabel: 'g' },
@@ -117,7 +121,7 @@
     serverConnected: false,
     storageType: 'offline',
     activeTab: 'planner',
-    fontSize: 'large',
+    fontSize: 'large', // 'large' | 'xlarge'
     canteenName: 'CĂN TIN CƠM TRƯA',
     date: getTodayOffsetISO(0),
     defaultPortions: 35,
@@ -125,98 +129,75 @@
     note: '',
     exportMode: 'shopping',
     addMode: 'weight',
-    selectedAddCategory: 'Món mặn',
     quickPickFilter: 'Tất cả',
+    quickSearch: '',
     libraryFilter: 'Tất cả',
     historyMonth: 'ALL',
     historySearch: '',
     library: [],
-    menus: [] // danh sách tất cả thực đơn đã lưu theo ngày
+    menus: [],
+    editingItemId: null,
+    editDraft: null
   };
 
   // -------- DOM --------
   const dom = {
     headerCanteenTitle: document.getElementById('headerCanteenTitle'),
-    syncStatusPill: document.getElementById('syncStatusPill'),
-    fontBtns: document.querySelectorAll('.font-btn'),
-    tabBtns: document.querySelectorAll('.tab-btn'),
-    tabPanels: {
-      planner: document.getElementById('tab-planner'),
-      library: document.getElementById('tab-library'),
-      history: document.getElementById('tab-history')
+    syncStatusText: document.getElementById('syncStatusText'),
+    btnToggleFont: document.getElementById('btnToggleFont'),
+    fontToggleLabel: document.getElementById('fontToggleLabel'),
+
+    views: {
+      planner: document.getElementById('view-planner'),
+      export: document.getElementById('view-export'),
+      library: document.getElementById('view-library'),
+      history: document.getElementById('view-history')
     },
+    navTabs: document.querySelectorAll('.nav-tab'),
     historyCountBadge: document.getElementById('historyCountBadge'),
 
-    // Bước 1
+    // Màn hình 1: Thực đơn
+    btnPrevDay: document.getElementById('btnPrevDay'),
+    btnNextDay: document.getElementById('btnNextDay'),
     menuDateInput: document.getElementById('menuDateInput'),
     menuDateReadable: document.getElementById('menuDateReadable'),
-    btnDateToday: document.getElementById('btnDateToday'),
-    btnDateTomorrow: document.getElementById('btnDateTomorrow'),
-    btnDateNext2: document.getElementById('btnDateNext2'),
-    defaultPortionsInput: document.getElementById('defaultPortionsInput'),
-    btnPortionsMinus5: document.getElementById('btnPortionsMinus5'),
-    btnPortionsMinus1: document.getElementById('btnPortionsMinus1'),
-    btnPortionsPlus1: document.getElementById('btnPortionsPlus1'),
-    btnPortionsPlus5: document.getElementById('btnPortionsPlus5'),
-    portionPresetBtns: document.querySelectorAll('.portion-preset'),
-
-    // Bước 2
-    addDishForm: document.getElementById('addDishForm'),
-    dishModeBtns: document.querySelectorAll('.dish-mode-btn'),
-    dishNameInput: document.getElementById('dishNameInput'),
-    addWeightAmtGroup: document.getElementById('addWeightAmtGroup'),
-    dishGramInput: document.getElementById('dishGramInput'),
-    addCountAmtGroup: document.getElementById('addCountAmtGroup'),
-    dishCountPerPortionInput: document.getElementById('dishCountPerPortionInput'),
-    addCountUnitGroup: document.getElementById('addCountUnitGroup'),
-    dishUnitLabelInput: document.getElementById('dishUnitLabelInput'),
-    addPortionsGroup: document.getElementById('addPortionsGroup'),
-    dishPortionsInput: document.getElementById('dishPortionsInput'),
-    quickGramArea: document.getElementById('quickGramArea'),
-    addCalcPreview: document.getElementById('addCalcPreview'),
-    gramPresetBtns: document.querySelectorAll('.gram-preset'),
-    catPillBtns: document.querySelectorAll('.cat-pill'),
-    saveToLibraryCheck: document.getElementById('saveToLibraryCheck'),
-    quickPickFilters: document.getElementById('quickPickFilters'),
-    quickPickGrid: document.getElementById('quickPickGrid'),
-
-    // Bước 3
-    autoSaveStatus: document.getElementById('autoSaveStatus'),
-    btnCopyFromLatest: document.getElementById('btnCopyFromLatest'),
-    btnClearMenu: document.getElementById('btnClearMenu'),
+    dateRelativeHint: document.getElementById('dateRelativeHint'),
     summaryTotalPortions: document.getElementById('summaryTotalPortions'),
+    summaryDishCount: document.getElementById('summaryDishCount'),
     summaryTotalWeight: document.getElementById('summaryTotalWeight'),
     summaryExtraUnits: document.getElementById('summaryExtraUnits'),
-    summaryDishCount: document.getElementById('summaryDishCount'),
+    btnOpenAddSheet: document.getElementById('btnOpenAddSheet'),
+    btnGoToExport: document.getElementById('btnGoToExport'),
+    btnCopyFromLatest: document.getElementById('btnCopyFromLatest'),
+    btnClearMenu: document.getElementById('btnClearMenu'),
     menuItemsContainer: document.getElementById('menuItemsContainer'),
-    shoppingNoteInput: document.getElementById('shoppingNoteInput'),
-    canteenNameInput: document.getElementById('canteenNameInput'),
 
-    // Bước 4
-    exportSection: document.getElementById('exportSection'),
-    btnModeShopping: document.getElementById('btnModeShopping'),
-    btnModeMenu: document.getElementById('btnModeMenu'),
+    // Màn hình 2: Xuất ảnh
     btnDownloadImage: document.getElementById('btnDownloadImage'),
     btnShareImage: document.getElementById('btnShareImage'),
     btnCopyImage: document.getElementById('btnCopyImage'),
-    btnSaveHistory: document.getElementById('btnSaveHistory'),
     downloadGuideBox: document.getElementById('downloadGuideBox'),
+    btnModeShopping: document.getElementById('btnModeShopping'),
+    btnModeMenu: document.getElementById('btnModeMenu'),
     menuPreviewCanvas: document.getElementById('menuPreviewCanvas'),
+    shoppingNoteInput: document.getElementById('shoppingNoteInput'),
+    canteenNameInput: document.getElementById('canteenNameInput'),
 
-    // Tab 2: Kho món
+    // Màn hình 3: Kho món quen
     libraryAddForm: document.getElementById('libraryAddForm'),
     libDishName: document.getElementById('libDishName'),
     libDishMode: document.getElementById('libDishMode'),
+    libDishCategory: document.getElementById('libDishCategory'),
+    libSpecRow: document.getElementById('libSpecRow'),
     libAmountGroup: document.getElementById('libAmountGroup'),
     libAmountLabel: document.getElementById('libAmountLabel'),
     libDishAmount: document.getElementById('libDishAmount'),
     libUnitGroup: document.getElementById('libUnitGroup'),
     libDishUnit: document.getElementById('libDishUnit'),
-    libDishCategory: document.getElementById('libDishCategory'),
     libraryFilters: document.getElementById('libraryFilters'),
     libraryListContainer: document.getElementById('libraryListContainer'),
 
-    // Tab 3: Lịch sử & Rà soát
+    // Màn hình 4: Lịch sử & Rà soát
     btnExportCsv: document.getElementById('btnExportCsv'),
     historyMonthFilter: document.getElementById('historyMonthFilter'),
     historySearchInput: document.getElementById('historySearchInput'),
@@ -225,10 +206,62 @@
     auditTotalKg: document.getElementById('auditTotalKg'),
     historyListContainer: document.getElementById('historyListContainer'),
 
-    // Floating bar, Toast, Modal
-    floatingBar: document.getElementById('floatingBar'),
-    floatingSummary: document.getElementById('floatingSummary'),
-    btnJumpToExport: document.getElementById('btnJumpToExport'),
+    // Sheet Thêm Món
+    addDishSheet: document.getElementById('addDishSheet'),
+    btnCloseAddSheet: document.getElementById('btnCloseAddSheet'),
+    btnAddTabQuick: document.getElementById('btnAddTabQuick'),
+    btnAddTabCustom: document.getElementById('btnAddTabCustom'),
+    addQuickPane: document.getElementById('addQuickPane'),
+    quickSearchInput: document.getElementById('quickSearchInput'),
+    quickPickFilters: document.getElementById('quickPickFilters'),
+    quickPickGrid: document.getElementById('quickPickGrid'),
+    addDishForm: document.getElementById('addDishForm'),
+    dishNameInput: document.getElementById('dishNameInput'),
+    modeChoices: document.querySelectorAll('.mode-choice'),
+    addNumbersRow: document.getElementById('addNumbersRow'),
+    addPortionsGroup: document.getElementById('addPortionsGroup'),
+    dishPortionsInput: document.getElementById('dishPortionsInput'),
+    addWeightAmtGroup: document.getElementById('addWeightAmtGroup'),
+    dishGramInput: document.getElementById('dishGramInput'),
+    addCountAmtGroup: document.getElementById('addCountAmtGroup'),
+    dishCountPerPortionInput: document.getElementById('dishCountPerPortionInput'),
+    addCountUnitGroup: document.getElementById('addCountUnitGroup'),
+    dishUnitLabelInput: document.getElementById('dishUnitLabelInput'),
+    quickGramArea: document.getElementById('quickGramArea'),
+    gramMiniPills: document.querySelectorAll('.mini-pill'),
+    addCalcPreview: document.getElementById('addCalcPreview'),
+    dishCategorySelect: document.getElementById('dishCategorySelect'),
+    saveToLibraryCheck: document.getElementById('saveToLibraryCheck'),
+
+    // Sheet Sửa Món
+    editDishSheet: document.getElementById('editDishSheet'),
+    btnCloseEditSheet: document.getElementById('btnCloseEditSheet'),
+    editDishName: document.getElementById('editDishName'),
+    editModePills: document.querySelectorAll('.edit-mode-pill'),
+    editWeightBox: document.getElementById('editWeightBox'),
+    editKgMinus: document.getElementById('editKgMinus'),
+    editKgInput: document.getElementById('editKgInput'),
+    editKgPlus: document.getElementById('editKgPlus'),
+    editPorMinus: document.getElementById('editPorMinus'),
+    editPorInput: document.getElementById('editPorInput'),
+    editPorPlus: document.getElementById('editPorPlus'),
+    editGramMinus: document.getElementById('editGramMinus'),
+    editGramInput: document.getElementById('editGramInput'),
+    editGramPlus: document.getElementById('editGramPlus'),
+    editWeightSummary: document.getElementById('editWeightSummary'),
+    editCountBox: document.getElementById('editCountBox'),
+    editCountPerInput: document.getElementById('editCountPerInput'),
+    editCountUnitInput: document.getElementById('editCountUnitInput'),
+    editCountPorMinus: document.getElementById('editCountPorMinus'),
+    editCountPorInput: document.getElementById('editCountPorInput'),
+    editCountPorPlus: document.getElementById('editCountPorPlus'),
+    editCountSummary: document.getElementById('editCountSummary'),
+    editNoteOnlyBox: document.getElementById('editNoteOnlyBox'),
+    editDishNote: document.getElementById('editDishNote'),
+    btnDeleteEditingDish: document.getElementById('btnDeleteEditingDish'),
+    btnSaveEditingDish: document.getElementById('btnSaveEditingDish'),
+
+    // Toast & Modal
     toastMessage: document.getElementById('toastMessage'),
     confirmModal: document.getElementById('confirmModal'),
     confirmModalTitle: document.getElementById('confirmModalTitle'),
@@ -237,7 +270,7 @@
     btnModalConfirm: document.getElementById('btnModalConfirm')
   };
 
-  // -------- GỌI API BACKEND + DỰ PHÒNG LOCALSTORAGE --------
+  // -------- KẾT NỐI API + LƯU TỰ ĐỘNG --------
   const IS_STATIC_HOST = /\.github\.io$/i.test(window.location.hostname || '');
 
   async function apiRequest(url, options) {
@@ -252,16 +285,16 @@
     return res.json();
   }
 
-  function updateSyncPill() {
+  function updateSyncStatus(customText) {
+    if (customText) {
+      dom.syncStatusText.textContent = customText;
+      return;
+    }
     if (state.serverConnected) {
-      dom.syncStatusPill.className = 'sync-pill online';
-      dom.syncStatusPill.textContent =
-        state.storageType === 'postgres'
-          ? '🟢 Lưu đám mây (PostgreSQL)'
-          : '🟢 Đang lưu dữ liệu trên máy chủ';
+      dom.syncStatusText.textContent =
+        state.storageType === 'postgres' ? '🟢 Lưu đám mây tự động' : '🟢 Đã kết nối máy chủ';
     } else {
-      dom.syncStatusPill.className = 'sync-pill local';
-      dom.syncStatusPill.textContent = '💾 Chế độ lưu trên trình duyệt';
+      dom.syncStatusText.textContent = '💾 Tự lưu trên điện thoại này';
     }
   }
 
@@ -310,39 +343,34 @@
       cacheAllLocally();
     }
 
-    dom.autoSaveStatus.textContent = '⏳ Đang lưu dữ liệu...';
     clearTimeout(saveTimer);
-
     const doSave = async () => {
-      const latestRecord = buildCurrentMenuRecord();
-      if (latestRecord.items.length > 0 || latestRecord.note.trim()) {
-        upsertMenuInState(latestRecord);
+      const latest = buildCurrentMenuRecord();
+      if (latest.items.length > 0 || latest.note.trim()) {
+        upsertMenuInState(latest);
       }
-
       if (state.serverConnected) {
         try {
-          if (latestRecord.items.length > 0 || latestRecord.note.trim()) {
-            await apiRequest(`/api/menus/${latestRecord.date}`, {
+          if (latest.items.length > 0 || latest.note.trim()) {
+            await apiRequest(`/api/menus/${latest.date}`, {
               method: 'PUT',
-              body: JSON.stringify(latestRecord)
+              body: JSON.stringify(latest)
             });
           }
           const now = new Date();
           const hh = String(now.getHours()).padStart(2, '0');
           const mm = String(now.getMinutes()).padStart(2, '0');
-          dom.autoSaveStatus.textContent = `✓ Đã lưu vào dữ liệu lúc ${hh}:${mm}`;
+          updateSyncStatus(`🟢 Đã lưu lúc ${hh}:${mm}`);
         } catch (err) {
-          dom.autoSaveStatus.textContent = '✓ Đã lưu tạm trên máy';
+          updateSyncStatus('💾 Đã lưu trên máy');
         }
       } else {
-        dom.autoSaveStatus.textContent = '✓ Đã lưu trên trình duyệt';
+        updateSyncStatus('💾 Đã lưu trên điện thoại');
       }
     };
 
-    if (immediate) {
-      return doSave();
-    }
-    saveTimer = setTimeout(doSave, 450);
+    if (immediate) return doSave();
+    saveTimer = setTimeout(doSave, 400);
   }
 
   let settingsTimer = null;
@@ -364,13 +392,13 @@
 
   // -------- TOAST & MODAL XÁC NHẬN --------
   let toastTimer = null;
-  function showToast(message) {
-    dom.toastMessage.textContent = message;
+  function showToast(msg) {
+    dom.toastMessage.textContent = msg;
     dom.toastMessage.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       dom.toastMessage.hidden = true;
-    }, 3200);
+    }, 2600);
   }
 
   let confirmCallback = null;
@@ -397,36 +425,34 @@
     if (typeof fn === 'function') fn();
   });
 
-  // -------- CỠ CHỮ & CHUYỂN TAB --------
+  // -------- ĐỔI CỠ CHỮ (1 CHẠM) --------
   function applyFontSize(size, shouldSave) {
-    state.fontSize = size || 'large';
-    document.body.classList.remove('font-normal', 'font-large', 'font-xlarge');
-    document.body.classList.add(`font-${state.fontSize}`);
-    dom.fontBtns.forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.size === state.fontSize);
-    });
+    state.fontSize = size === 'xlarge' ? 'xlarge' : 'large';
+    document.body.classList.toggle('font-xlarge', state.fontSize === 'xlarge');
+    dom.btnToggleFont.classList.toggle('is-xlarge', state.fontSize === 'xlarge');
+    dom.fontToggleLabel.textContent = state.fontSize === 'xlarge' ? 'A− Chữ vừa' : 'A+ Rất to';
     if (shouldSave) persistSettings();
   }
 
-  dom.fontBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      applyFontSize(btn.dataset.size, true);
-      showToast(`Đã đổi sang cỡ chữ: ${btn.textContent}`);
-    });
+  dom.btnToggleFont.addEventListener('click', () => {
+    const next = state.fontSize === 'xlarge' ? 'large' : 'xlarge';
+    applyFontSize(next, true);
+    showToast(next === 'xlarge' ? 'Đã phóng chữ Rất To' : 'Đã về cỡ chữ To chuẩn');
   });
 
+  // -------- CHUYỂN 4 TAB ĐÁY --------
   function switchTab(tabName) {
     state.activeTab = tabName;
-    dom.tabBtns.forEach((btn) => {
+    dom.navTabs.forEach((btn) => {
       const active = btn.dataset.tab === tabName;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', String(active));
     });
-    Object.keys(dom.tabPanels).forEach((key) => {
-      dom.tabPanels[key].hidden = key !== tabName;
+    Object.keys(dom.views).forEach((k) => {
+      dom.views[k].hidden = k !== tabName;
     });
-    updateFloatingBar();
-    if (tabName === 'planner') {
+
+    if (tabName === 'export') {
       renderCanvasPreview();
     } else if (tabName === 'library') {
       renderLibraryTab();
@@ -434,24 +460,39 @@
       populateHistoryMonthOptions();
       renderHistoryTab();
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  dom.tabBtns.forEach((btn) => {
+  dom.navTabs.forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  // -------- BƯỚC 1: NGÀY THÁNG & SỐ PHẦN MẶC ĐỊNH --------
+  dom.btnGoToExport.addEventListener('click', () => {
+    if (state.items.length === 0) {
+      showToast('Ba hãy bấm "➕ Thêm Món" trước rồi mới tải ảnh nhé!');
+      return;
+    }
+    switchTab('export');
+  });
+
+  // -------- MÀN HÌNH 1: NGÀY & THỰC ĐƠN --------
   function renderDateUI() {
     dom.menuDateInput.value = state.date;
-    dom.menuDateReadable.textContent = window.CanTinExport.formatDateVietnamese(state.date);
+    dom.menuDateReadable.textContent = window.CanTinExport.formatDateVietnamese(state.date).replace(', ngày ', ', ');
 
     const today = getTodayOffsetISO(0);
     const tomorrow = getTodayOffsetISO(1);
-    const next2 = getTodayOffsetISO(2);
-    dom.btnDateToday.classList.toggle('active', state.date === today);
-    dom.btnDateTomorrow.classList.toggle('active', state.date === tomorrow);
-    dom.btnDateNext2.classList.toggle('active', state.date === next2);
+    const yesterday = getTodayOffsetISO(-1);
+
+    if (state.date === today) {
+      dom.dateRelativeHint.textContent = 'Hôm nay • Bấm đổi ngày';
+    } else if (state.date === tomorrow) {
+      dom.dateRelativeHint.textContent = 'Ngày mai • Bấm đổi ngày';
+    } else if (state.date === yesterday) {
+      dom.dateRelativeHint.textContent = 'Hôm qua • Bấm đổi ngày';
+    } else {
+      dom.dateRelativeHint.textContent = 'Bấm vào đây để đổi ngày';
+    }
   }
 
   function loadMenuForDate(isoDate, announce) {
@@ -462,23 +503,18 @@
       state.note = saved.note || '';
       state.defaultPortions = Number(saved.defaultPortions) || state.defaultPortions;
       dom.shoppingNoteInput.value = state.note;
-      if (announce) {
-        showToast(`📂 Đã mở thực đơn đã lưu ngày ${window.CanTinExport.formatDateShort(isoDate)}`);
-      }
+      if (announce) showToast(`Đã mở thực đơn ngày ${window.CanTinExport.formatDateShort(isoDate)}`);
     } else {
       state.items = [];
       state.note = '';
       dom.shoppingNoteInput.value = '';
-      if (announce) {
-        showToast(`📝 Bắt đầu thực đơn mới cho ${window.CanTinExport.formatDateVietnamese(isoDate)}`);
-      }
+      if (announce) showToast(`Ngày ${window.CanTinExport.formatDateShort(isoDate)} chưa có món`);
     }
-
+    dom.downloadGuideBox.hidden = true;
     renderDateUI();
-    renderPortionsUI();
-    renderQuickPickGrid();
-    renderMenuItemsList();
-    updateTotalsAndCanvas();
+    renderSummary();
+    renderMenuList();
+    if (state.activeTab === 'export') renderCanvasPreview();
   }
 
   function switchDate(isoDate) {
@@ -489,145 +525,233 @@
     loadMenuForDate(isoDate, true);
   }
 
-  dom.btnDateToday.addEventListener('click', () => switchDate(getTodayOffsetISO(0)));
-  dom.btnDateTomorrow.addEventListener('click', () => switchDate(getTodayOffsetISO(1)));
-  dom.btnDateNext2.addEventListener('click', () => switchDate(getTodayOffsetISO(2)));
+  dom.btnPrevDay.addEventListener('click', () => switchDate(shiftISO(state.date, -1)));
+  dom.btnNextDay.addEventListener('click', () => switchDate(shiftISO(state.date, 1)));
   dom.menuDateInput.addEventListener('change', (e) => {
     if (e.target.value) switchDate(e.target.value);
   });
 
-  function renderPortionsUI() {
-    dom.defaultPortionsInput.value = state.defaultPortions;
-    dom.dishPortionsInput.value = state.defaultPortions;
-    dom.portionPresetBtns.forEach((btn) => {
-      btn.classList.toggle('active', Number(btn.dataset.portions) === Number(state.defaultPortions));
-    });
-    updateAddCalcPreview();
+  function renderSummary() {
+    const s = window.CanTinExport.summarizeItems(state.items);
+    dom.summaryTotalPortions.textContent = `${window.CanTinExport.formatNumberVi(s.totalPortions)} phần`;
+    dom.summaryDishCount.textContent = `${state.items.length} món ăn`;
+    dom.summaryTotalWeight.textContent = window.CanTinExport.formatWeightMain(s.totalGrams);
+
+    if (s.extraUnitsList.length > 0) {
+      dom.summaryExtraUnits.textContent = `+ ${s.extraUnitsList.join(' + ')}`;
+    } else {
+      dom.summaryExtraUnits.textContent = 'Định lượng 200g / phần';
+    }
   }
 
-  function setDefaultPortions(newVal) {
-    const clean = Math.max(1, Math.min(5000, Math.round(Number(newVal) || 1)));
-    state.defaultPortions = clean;
-    persistSettings();
-    renderPortionsUI();
+  function getDishBadgeText(item) {
+    const m = item.mode || 'weight';
+    if (m === 'note_only') return { text: 'Thực đơn', muted: true };
+    if (m === 'count') {
+      const total = round2((Number(item.amountPerPortion) || 2) * (Number(item.portions) || 0));
+      return { text: `${window.CanTinExport.formatDecimalVi(total)} ${item.unitLabel || 'trứng'}`, muted: false };
+    }
+    const totalG = (Number(item.amountPerPortion) || 200) * (Number(item.portions) || 0);
+    return { text: window.CanTinExport.formatWeightMain(totalG), muted: false };
   }
 
-  dom.btnPortionsMinus5.addEventListener('click', () => setDefaultPortions(state.defaultPortions - 5));
-  dom.btnPortionsMinus1.addEventListener('click', () => setDefaultPortions(state.defaultPortions - 1));
-  dom.btnPortionsPlus1.addEventListener('click', () => setDefaultPortions(state.defaultPortions + 1));
-  dom.btnPortionsPlus5.addEventListener('click', () => setDefaultPortions(state.defaultPortions + 5));
-  dom.defaultPortionsInput.addEventListener('change', (e) => setDefaultPortions(e.target.value));
-
-  dom.portionPresetBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      setDefaultPortions(Number(btn.dataset.portions));
-      showToast(`Số phần mặc định cho món mới: ${btn.dataset.portions} phần`);
-    });
-  });
-
-  // -------- BƯỚC 2: THÊM MÓN & CHỌN NHANH --------
-  function updateAddModeUI() {
-    const m = state.addMode;
-    dom.dishModeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
-    dom.addWeightAmtGroup.hidden = m !== 'weight';
-    dom.quickGramArea.hidden = m !== 'weight';
-    dom.addCountAmtGroup.hidden = m !== 'count';
-    dom.addCountUnitGroup.hidden = m !== 'count';
-    dom.addPortionsGroup.hidden = m === 'note_only';
-    updateAddCalcPreview();
+  function getCategoryClass(cat) {
+    if (cat === 'Món xào') return 'cat-xao';
+    if (cat === 'Món canh') return 'cat-canh';
+    return '';
   }
 
-  function updateAddCalcPreview() {
-    const grams = Number(dom.dishGramInput.value) || 200;
-    const por = Number(dom.dishPortionsInput.value) || state.defaultPortions;
-    const totalG = grams * por;
-    dom.addCalcPreview.textContent = `→ ${window.CanTinExport.formatWeightMain(totalG)} (${por} phần)`;
-  }
+  function renderMenuList() {
+    dom.btnClearMenu.hidden = state.items.length === 0;
+    const hasOtherDay = state.menus.some((m) => m.date !== state.date && (m.items || []).length > 0);
+    dom.btnCopyFromLatest.hidden = !(state.items.length === 0 && hasOtherDay);
 
-  dom.dishModeBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.addMode = btn.dataset.mode;
-      updateAddModeUI();
-    });
-  });
-
-  function syncGramPresetHighlight() {
-    const cur = Number(dom.dishGramInput.value);
-    dom.gramPresetBtns.forEach((btn) => {
-      btn.classList.toggle('active', Number(btn.dataset.gram) === cur);
-    });
-    updateAddCalcPreview();
-  }
-
-  dom.gramPresetBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      dom.dishGramInput.value = btn.dataset.gram;
-      syncGramPresetHighlight();
-    });
-  });
-
-  dom.dishGramInput.addEventListener('input', syncGramPresetHighlight);
-  dom.dishPortionsInput.addEventListener('input', updateAddCalcPreview);
-
-  dom.catPillBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.selectedAddCategory = btn.dataset.cat;
-      dom.catPillBtns.forEach((b) => b.classList.toggle('active', b === btn));
-    });
-  });
-
-  function addDishToMenu({ name, category, mode, amountPerPortion, unitLabel, portions }) {
-    const cleanName = String(name || '').trim();
-    if (!cleanName) {
-      showToast('⚠️ Ba hãy nhập tên món ăn trước nhé!');
-      dom.dishNameInput.focus();
-      return false;
+    if (state.items.length === 0) {
+      dom.menuItemsContainer.innerHTML = `
+        <div class="empty-box">
+          <div class="empty-emoji">🍲</div>
+          <strong>Chưa có món ăn cho ngày này</strong>
+          <p>Ba bấm nút cam <strong>"➕ Thêm Món"</strong> ở trên để chọn nhanh món quen nhé!</p>
+        </div>
+      `;
+      return;
     }
 
-    const cleanMode = mode === 'count' || mode === 'note_only' ? mode : 'weight';
-    const cleanAmt =
-      cleanMode === 'count'
-        ? Math.max(0.5, Number(amountPerPortion) || 2)
-        : Math.max(10, Math.round(Number(amountPerPortion) || 200));
-    const cleanPor =
-      cleanMode === 'note_only'
+    dom.menuItemsContainer.innerHTML = '';
+
+    state.items.forEach((item, index) => {
+      const m = item.mode || 'weight';
+      const badge = getDishBadgeText(item);
+      const card = document.createElement('div');
+      card.className = `dish-row-card ${m === 'note_only' ? 'is-note' : getCategoryClass(item.category)}`;
+
+      if (m === 'note_only') {
+        card.innerHTML = `
+          <div class="dish-row-top note-compact-row">
+            <div class="dish-row-name-wrap">
+              <span class="dish-num">${index + 1}.</span>
+              <span class="dish-name">${escapeHtml(item.name)}</span>
+            </div>
+            <button type="button" class="edit-row-btn brand-tint btn-open-edit">Sửa</button>
+          </div>
+          ${item.note ? `<div class="dish-note-line">📝 ${escapeHtml(item.note)}</div>` : ''}
+        `;
+      } else {
+        card.innerHTML = `
+          <div class="dish-row-top">
+            <div class="dish-row-name-wrap">
+              <span class="dish-num">${index + 1}.</span>
+              <span class="dish-name">${escapeHtml(item.name)}</span>
+            </div>
+            <span class="dish-amount-badge">${escapeHtml(badge.text)}</span>
+          </div>
+          ${item.note ? `<div class="dish-note-line">📝 ${escapeHtml(item.note)}</div>` : ''}
+          <div class="dish-row-bottom">
+            <div class="inline-stepper">
+              <button type="button" class="q-btn minus btn-quick-minus" aria-label="Giảm 5 phần">−</button>
+              <button type="button" class="q-portion-pill btn-open-edit" aria-label="Chỉnh chi tiết số phần và kg">${item.portions} phần</button>
+              <button type="button" class="q-btn plus btn-quick-plus" aria-label="Tăng 5 phần">+</button>
+            </div>
+            <button type="button" class="edit-row-btn btn-open-edit">✏️ Sửa</button>
+          </div>
+        `;
+      }
+
+      const minusBtn = card.querySelector('.btn-quick-minus');
+      const plusBtn = card.querySelector('.btn-quick-plus');
+      if (minusBtn) {
+        minusBtn.addEventListener('click', () => {
+          item.portions = Math.max(0, (Number(item.portions) || 0) - 5);
+          renderSummary();
+          renderMenuList();
+          scheduleAutoSave(false);
+        });
+      }
+      if (plusBtn) {
+        plusBtn.addEventListener('click', () => {
+          item.portions = Math.min(5000, (Number(item.portions) || 0) + 5);
+          renderSummary();
+          renderMenuList();
+          scheduleAutoSave(false);
+        });
+      }
+
+      card.querySelectorAll('.btn-open-edit').forEach((btn) => {
+        btn.addEventListener('click', () => openEditSheet(item.id));
+      });
+
+      dom.menuItemsContainer.appendChild(card);
+    });
+  }
+
+  dom.btnCopyFromLatest.addEventListener('click', () => {
+    const latest = state.menus.find((m) => m.date !== state.date && (m.items || []).length > 0);
+    if (!latest) return;
+    state.items = latest.items.map((it) => ({ ...it, id: makeId('dish') }));
+    state.note = latest.note || '';
+    dom.shoppingNoteInput.value = state.note;
+    renderSummary();
+    renderMenuList();
+    scheduleAutoSave(true);
+    showToast(`Đã chép thực đơn từ ngày ${window.CanTinExport.formatDateShort(latest.date)}`);
+  });
+
+  dom.btnClearMenu.addEventListener('click', () => {
+    askConfirm(
+      'Xóa hết món hôm nay?',
+      'Ba có chắc muốn xóa tất cả món trong ngày này để lên lại từ đầu không?',
+      'Xóa hết',
+      () => {
+        state.items = [];
+        state.note = '';
+        dom.shoppingNoteInput.value = '';
+        renderSummary();
+        renderMenuList();
+        scheduleAutoSave(false);
+        showToast('Đã xóa sạch danh sách món');
+      }
+    );
+  });
+
+  // -------- BẢNG TRƯỢT 1: THÊM MÓN --------
+  function openAddSheet(startOnCustom) {
+    dom.addDishSheet.hidden = false;
+    setAddSheetTab(startOnCustom ? 'custom' : 'quick');
+    dom.quickSearchInput.value = '';
+    state.quickSearch = '';
+    dom.dishPortionsInput.value = state.defaultPortions;
+    renderQuickPickList();
+    updateAddCalcPreview();
+  }
+
+  function closeAddSheet() {
+    dom.addDishSheet.hidden = true;
+  }
+
+  function setAddSheetTab(which) {
+    const isQuick = which === 'quick';
+    dom.btnAddTabQuick.classList.toggle('active', isQuick);
+    dom.btnAddTabCustom.classList.toggle('active', !isQuick);
+    dom.addQuickPane.hidden = !isQuick;
+    dom.addDishForm.hidden = isQuick;
+    if (!isQuick) {
+      setTimeout(() => dom.dishNameInput.focus(), 60);
+    }
+  }
+
+  dom.btnOpenAddSheet.addEventListener('click', () => openAddSheet(false));
+  dom.btnCloseAddSheet.addEventListener('click', closeAddSheet);
+  dom.addDishSheet.addEventListener('click', (e) => {
+    if (e.target === dom.addDishSheet) closeAddSheet();
+  });
+  dom.btnAddTabQuick.addEventListener('click', () => setAddSheetTab('quick'));
+  dom.btnAddTabCustom.addEventListener('click', () => setAddSheetTab('custom'));
+
+  function getDishMetaShort(dish) {
+    if (dish.mode === 'note_only') return 'Chỉ ghi tên món';
+    if (dish.mode === 'count') return `${dish.amountPerPortion || 2} ${dish.unitLabel || 'trứng'} / phần`;
+    return `${dish.amountPerPortion || 200}g / phần`;
+  }
+
+  function addDishToCurrentMenu(dishSpec) {
+    const cleanName = String(dishSpec.name || '').trim();
+    if (!cleanName) {
+      showToast('Ba hãy nhập tên món ăn trước nhé!');
+      return false;
+    }
+    const mode = dishSpec.mode === 'count' || dishSpec.mode === 'note_only' ? dishSpec.mode : 'weight';
+    const amt =
+      mode === 'count'
+        ? Math.max(0.5, Number(dishSpec.amountPerPortion) || 2)
+        : Math.max(10, Math.round(Number(dishSpec.amountPerPortion) || 200));
+    const por =
+      mode === 'note_only'
         ? 0
-        : Math.max(1, Math.round(Number(portions) || state.defaultPortions));
-    const cleanUnit = cleanMode === 'count' ? (String(unitLabel || 'trứng').trim() || 'trứng') : 'g';
+        : Math.max(1, Math.round(Number(dishSpec.portions) || state.defaultPortions));
+    const unit = mode === 'count' ? (String(dishSpec.unitLabel || 'trứng').trim() || 'trứng') : 'g';
 
     state.items.push({
       id: makeId('dish'),
       name: cleanName,
-      category: category || 'Món mặn',
-      mode: cleanMode,
-      amountPerPortion: cleanAmt,
-      unitLabel: cleanUnit,
-      portions: cleanPor,
+      category: dishSpec.category || 'Món mặn',
+      mode,
+      amountPerPortion: amt,
+      unitLabel: unit,
+      portions: por,
       note: ''
     });
 
-    renderQuickPickGrid();
-    renderMenuItemsList();
-    updateTotalsAndCanvas();
+    renderSummary();
+    renderMenuList();
+    renderQuickPickList();
     scheduleAutoSave(false);
-
-    if (cleanMode === 'note_only') {
-      showToast(`✅ Đã thêm món: ${cleanName}`);
-    } else if (cleanMode === 'count') {
-      showToast(`✅ Đã thêm: ${cleanName} (${round2(cleanAmt * cleanPor)} ${cleanUnit} — ${cleanPor} phần)`);
-    } else {
-      showToast(
-        `✅ Đã thêm: ${cleanName} (${window.CanTinExport.formatWeightMain(cleanAmt * cleanPor)} — ${cleanPor} phần)`
-      );
-    }
+    showToast(`✓ Đã thêm: ${cleanName}`);
     return true;
   }
 
   async function ensureInLibrary(dishObj) {
     const lower = dishObj.name.trim().toLowerCase();
-    const exists = state.library.some((d) => d.name.trim().toLowerCase() === lower);
-    if (exists) return;
-
+    if (state.library.some((d) => d.name.trim().toLowerCase() === lower)) return;
     const entry = {
       id: makeId('lib'),
       name: dishObj.name.trim(),
@@ -636,96 +760,51 @@
       amountPerPortion: dishObj.amountPerPortion || 200,
       unitLabel: dishObj.unitLabel || 'g'
     };
-
     state.library.unshift(entry);
     cacheAllLocally();
-    renderQuickPickGrid();
-
     if (state.serverConnected) {
       try {
-        const res = await apiRequest('/api/library', {
-          method: 'POST',
-          body: JSON.stringify(entry)
-        });
+        const res = await apiRequest('/api/library', { method: 'POST', body: JSON.stringify(entry) });
         if (res && res.dish && res.dish.id) {
           entry.id = res.dish.id;
           cacheAllLocally();
         }
       } catch (e) {
-        // giữ cục bộ
+        // ignore
       }
     }
   }
 
-  dom.addDishForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = dom.dishNameInput.value.trim();
-    const mode = state.addMode;
-    const category = state.selectedAddCategory;
-    const amountPerPortion =
-      mode === 'count'
-        ? Number(dom.dishCountPerPortionInput.value) || 2
-        : Number(dom.dishGramInput.value) || 200;
-    const unitLabel = mode === 'count' ? dom.dishUnitLabelInput.value.trim() || 'trứng' : 'g';
-    const portions = mode === 'note_only' ? 0 : Number(dom.dishPortionsInput.value) || state.defaultPortions;
-
-    if (addDishToMenu({ name, category, mode, amountPerPortion, unitLabel, portions })) {
-      if (dom.saveToLibraryCheck.checked) {
-        ensureInLibrary({ name, category, mode, amountPerPortion, unitLabel });
-      }
-      dom.dishNameInput.value = '';
-      dom.dishGramInput.value = '200';
-      dom.dishPortionsInput.value = state.defaultPortions;
-      syncGramPresetHighlight();
-      dom.dishNameInput.focus();
-    }
-  });
-
-  // Bộ lọc chọn nhanh món quen
-  dom.quickPickFilters.addEventListener('click', (e) => {
-    const btn = e.target.closest('.filter-btn');
-    if (!btn) return;
-    state.quickPickFilter = btn.dataset.filter;
-    dom.quickPickFilters.querySelectorAll('.filter-btn').forEach((b) => {
-      b.classList.toggle('active', b === btn);
+  function renderQuickPickList() {
+    const q = state.quickSearch.trim().toLowerCase();
+    const list = state.library.filter((d) => {
+      if (state.quickPickFilter !== 'Tất cả' && d.category !== state.quickPickFilter) return false;
+      if (q && !d.name.toLowerCase().includes(q)) return false;
+      return true;
     });
-    renderQuickPickGrid();
-  });
 
-  function getDishMetaLabel(dish) {
-    if (dish.mode === 'note_only') return 'Chỉ ghi thực đơn';
-    if (dish.mode === 'count') return `${dish.amountPerPortion || 2} ${dish.unitLabel || 'trứng'} / phần`;
-    return `${dish.amountPerPortion || 200}g / phần`;
-  }
+    const addedNames = new Set(state.items.map((it) => it.name.trim().toLowerCase()));
 
-  function renderQuickPickGrid() {
-    const filtered =
-      state.quickPickFilter === 'Tất cả'
-        ? state.library
-        : state.library.filter((d) => d.category === state.quickPickFilter);
-
-    const addedNamesLower = new Set(state.items.map((it) => it.name.trim().toLowerCase()));
-
-    if (filtered.length === 0) {
-      dom.quickPickGrid.innerHTML = `<p style="color:#5C5549;font-weight:700;">Chưa có món nào thuộc nhóm này trong Kho Món Quen.</p>`;
+    if (list.length === 0) {
+      dom.quickPickGrid.innerHTML = `<div class="empty-box"><p>Không tìm thấy món quen nào. Bấm <strong>"✏️ Gõ món mới"</strong> ở trên để tự thêm nhé!</p></div>`;
       return;
     }
 
     dom.quickPickGrid.innerHTML = '';
-    filtered.forEach((dish) => {
-      const isAdded = addedNamesLower.has(dish.name.trim().toLowerCase());
+    list.forEach((dish) => {
+      const isAdded = addedNames.has(dish.name.trim().toLowerCase());
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `quick-dish-btn${isAdded ? ' already-added' : ''}`;
+      btn.className = `quick-item-btn${isAdded ? ' added' : ''}`;
       btn.innerHTML = `
-        <span class="quick-dish-name">${escapeHtml(dish.name)}</span>
-        <span class="quick-dish-meta">
-          <span>${escapeHtml(getDishMetaLabel(dish))}</span>
-          ${isAdded ? '<span class="added-tag">✓ Đã chọn</span>' : '<span>+ Bấm thêm</span>'}
-        </span>
+        <div>
+          <div class="quick-item-title">${escapeHtml(dish.name)}</div>
+          <div class="quick-item-sub">${escapeHtml(dish.category)} • ${escapeHtml(getDishMetaShort(dish))}</div>
+        </div>
+        <span class="quick-item-action">${isAdded ? '✓ Đã có' : '+ Thêm'}</span>
       `;
       btn.addEventListener('click', () => {
-        addDishToMenu({
+        addDishToCurrentMenu({
           name: dish.name,
           category: dish.category,
           mode: dish.mode || 'weight',
@@ -738,370 +817,306 @@
     });
   }
 
-  // -------- BƯỚC 3: DANH SÁCH THỰC ĐƠN ĐÃ CHỌN --------
-  function getCategoryCssClass(category) {
-    if (category === 'Món xào') return 'cat-xao';
-    if (category === 'Món canh') return 'cat-canh';
-    if (category === 'Món sáng / Kèm' || category === 'Khác') return 'cat-sang';
-    return 'cat-man';
-  }
-
-  function formatWeightBanner(item) {
-    const grams = Number(item.amountPerPortion) || 200;
-    const por = Number(item.portions) || 0;
-    const totalG = grams * por;
-    return {
-      left: `Định lượng ${window.CanTinExport.formatNumberVi(grams)}g / phần:`,
-      right: `${window.CanTinExport.formatWeightMain(totalG)}  —  ${window.CanTinExport.formatNumberVi(por)} phần`
-    };
-  }
-
-  function formatCountBanner(item) {
-    const per = Number(item.amountPerPortion) || 2;
-    const por = Number(item.portions) || 0;
-    const unit = (item.unitLabel || 'trứng').trim() || 'trứng';
-    return {
-      left: `Định lượng ${window.CanTinExport.formatDecimalVi(per)} ${unit} / phần:`,
-      right: `${window.CanTinExport.formatDecimalVi(per * por)} ${unit}  —  ${window.CanTinExport.formatNumberVi(por)} phần`
-    };
-  }
-
-  function renderMenuItemsList() {
-    dom.btnClearMenu.hidden = state.items.length === 0;
-    const hasOtherSavedDay = state.menus.some((m) => m.date !== state.date && (m.items || []).length > 0);
-    dom.btnCopyFromLatest.hidden = !(state.items.length === 0 && hasOtherSavedDay);
-
-    if (state.items.length === 0) {
-      dom.menuItemsContainer.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon">🍲</div>
-          <strong>Chưa có món nào cho ngày này</strong>
-          <p>Ba hãy chọn nhanh món ở <strong>Bước 2</strong> hoặc bấm <strong>"Chép từ ngày gần nhất"</strong> để lên thực đơn nhanh hơn nhé!</p>
-        </div>
-      `;
-      return;
-    }
-
-    dom.menuItemsContainer.innerHTML = '';
-
-    state.items.forEach((item, index) => {
-      const card = document.createElement('div');
-      card.className = `dish-card ${getCategoryCssClass(item.category)}`;
-      card.dataset.id = item.id;
-
-      const itemMode = item.mode || 'weight';
-      let bodyHtml = '';
-
-      if (itemMode === 'note_only') {
-        bodyHtml = `
-          <div class="note-only-strip">
-            <span class="note-only-text">📋 Món ghi thực đơn (chưa tính kg / số phần)</span>
-            <button type="button" class="switch-mode-mini-btn btn-switch-to-weight">⚖️ Bật tính kg / phần</button>
-          </div>
-        `;
-      } else if (itemMode === 'count') {
-        const banner = formatCountBanner(item);
-        bodyHtml = `
-          <div class="dish-controls-grid">
-            <div class="mini-control-box">
-              <div class="unit-inline-row">
-                <span class="mini-control-label">🥚 Định lượng / phần:</span>
-                <input type="text" class="unit-inline-input input-item-unit" value="${escapeHtml(item.unitLabel || 'trứng')}" aria-label="Tên đơn vị" />
-              </div>
-              <div class="mini-stepper">
-                <button type="button" class="mini-step-btn minus btn-amt-minus">−1</button>
-                <input type="number" class="mini-num-input input-item-amt" value="${item.amountPerPortion}" min="1" max="100" step="1" inputmode="numeric" />
-                <button type="button" class="mini-step-btn plus btn-amt-plus">+1</button>
-              </div>
-            </div>
-
-            <div class="mini-control-box">
-              <span class="mini-control-label">🍱 Số phần món này:</span>
-              <div class="mini-stepper">
-                <button type="button" class="mini-step-btn minus btn-por-minus">−5</button>
-                <input type="number" class="mini-num-input input-item-portions" value="${item.portions}" min="0" max="5000" inputmode="numeric" />
-                <button type="button" class="mini-step-btn plus btn-por-plus">+5</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="dish-total-banner">
-            <span class="dish-total-left">${banner.left}</span>
-            <span class="dish-total-kg">${banner.right}</span>
-          </div>
-        `;
-      } else {
-        // Chế độ tính 2 chiều Số kg <-> Số phần (mặc định 200g/phần)
-        const kgVal = round2(((Number(item.amountPerPortion) || 200) * (Number(item.portions) || 0)) / 1000);
-        const banner = formatWeightBanner(item);
-        bodyHtml = `
-          <div class="dish-controls-grid three-cols">
-            <div class="mini-control-box">
-              <span class="mini-control-label">⚖️ Số kg mua:</span>
-              <div class="mini-stepper">
-                <button type="button" class="mini-step-btn minus btn-kg-minus">−1</button>
-                <input type="number" class="mini-num-input input-item-kg" value="${kgVal}" min="0" max="1000" step="0.5" inputmode="decimal" aria-label="Số kg cần mua" />
-                <button type="button" class="mini-step-btn plus btn-kg-plus">+1</button>
-              </div>
-            </div>
-
-            <div class="mini-control-box">
-              <span class="mini-control-label">🍱 Số phần ăn:</span>
-              <div class="mini-stepper">
-                <button type="button" class="mini-step-btn minus btn-por-minus">−5</button>
-                <input type="number" class="mini-num-input input-item-portions" value="${item.portions}" min="0" max="5000" inputmode="numeric" aria-label="Số phần món này" />
-                <button type="button" class="mini-step-btn plus btn-por-plus">+5</button>
-              </div>
-            </div>
-
-            <div class="mini-control-box">
-              <span class="mini-control-label">📏 Gram / 1 phần:</span>
-              <div class="mini-stepper">
-                <button type="button" class="mini-step-btn minus btn-gram-minus">−50</button>
-                <input type="number" class="mini-num-input input-item-gram" value="${item.amountPerPortion}" min="10" max="5000" step="10" inputmode="numeric" aria-label="Gram mỗi phần" />
-                <button type="button" class="mini-step-btn plus btn-gram-plus">+50</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="dish-total-banner">
-            <span class="dish-total-left">${banner.left}</span>
-            <span class="dish-total-kg">${banner.right}</span>
-          </div>
-        `;
-      }
-
-      card.innerHTML = `
-        <div class="dish-card-top">
-          <div class="dish-title-wrap">
-            <span class="dish-index">${index + 1}</span>
-            <input type="text" class="dish-name-input" value="${escapeHtml(item.name)}" aria-label="Tên món số ${index + 1}" />
-            <span class="dish-cat-badge">${escapeHtml(item.category || 'Món mặn')}</span>
-          </div>
-          <button type="button" class="dish-remove-btn">✕ Xóa</button>
-        </div>
-        ${bodyHtml}
-        <input
-          type="text"
-          class="dish-note-input"
-          value="${escapeHtml(item.note || '')}"
-          placeholder="+ Ghi chú riêng cho món này (nếu cần)..."
-          aria-label="Ghi chú riêng cho món ${escapeHtml(item.name)}"
-        />
-      `;
-
-      // Gắn sự kiện chung
-      const nameInput = card.querySelector('.dish-name-input');
-      const noteInput = card.querySelector('.dish-note-input');
-
-      nameInput.addEventListener('input', (e) => {
-        item.name = e.target.value;
-        renderQuickPickGrid();
-        renderCanvasPreview();
-        scheduleAutoSave(false);
-      });
-
-      noteInput.addEventListener('input', (e) => {
-        item.note = e.target.value;
-        renderCanvasPreview();
-        scheduleAutoSave(false);
-      });
-
-      card.querySelector('.dish-remove-btn').addEventListener('click', () => {
-        state.items = state.items.filter((x) => x.id !== item.id);
-        renderQuickPickGrid();
-        renderMenuItemsList();
-        updateTotalsAndCanvas();
-        scheduleAutoSave(false);
-        showToast(`Đã bỏ món: ${item.name}`);
-      });
-
-      // Gắn sự kiện riêng theo kiểu món
-      if (itemMode === 'note_only') {
-        card.querySelector('.btn-switch-to-weight').addEventListener('click', () => {
-          item.mode = 'weight';
-          item.amountPerPortion = 200;
-          item.unitLabel = 'g';
-          item.portions = state.defaultPortions;
-          renderMenuItemsList();
-          updateTotalsAndCanvas();
-          scheduleAutoSave(false);
-          showToast(`Đã bật tính kg cho món: ${item.name}`);
-        });
-      } else if (itemMode === 'count') {
-        const amtInput = card.querySelector('.input-item-amt');
-        const unitInput = card.querySelector('.input-item-unit');
-        const porInput = card.querySelector('.input-item-portions');
-        const totalLeft = card.querySelector('.dish-total-left');
-        const totalRight = card.querySelector('.dish-total-kg');
-
-        function syncCountCard() {
-          const b = formatCountBanner(item);
-          totalLeft.textContent = b.left;
-          totalRight.textContent = b.right;
-          updateTotalsAndCanvas();
-          scheduleAutoSave(false);
-        }
-
-        unitInput.addEventListener('input', (e) => {
-          item.unitLabel = e.target.value;
-          syncCountCard();
-        });
-        amtInput.addEventListener('input', (e) => {
-          const v = Number(e.target.value);
-          if (v > 0) {
-            item.amountPerPortion = v;
-            syncCountCard();
-          }
-        });
-        card.querySelector('.btn-amt-minus').addEventListener('click', () => {
-          item.amountPerPortion = Math.max(1, (Number(item.amountPerPortion) || 2) - 1);
-          amtInput.value = item.amountPerPortion;
-          syncCountCard();
-        });
-        card.querySelector('.btn-amt-plus').addEventListener('click', () => {
-          item.amountPerPortion = Math.min(100, (Number(item.amountPerPortion) || 2) + 1);
-          amtInput.value = item.amountPerPortion;
-          syncCountCard();
-        });
-        porInput.addEventListener('input', (e) => {
-          const v = Number(e.target.value);
-          if (v >= 0) {
-            item.portions = Math.min(5000, Math.round(v));
-            syncCountCard();
-          }
-        });
-        card.querySelector('.btn-por-minus').addEventListener('click', () => {
-          item.portions = Math.max(0, (Number(item.portions) || 0) - 5);
-          porInput.value = item.portions;
-          syncCountCard();
-        });
-        card.querySelector('.btn-por-plus').addEventListener('click', () => {
-          item.portions = Math.min(5000, (Number(item.portions) || 0) + 5);
-          porInput.value = item.portions;
-          syncCountCard();
-        });
-      } else {
-        // Weight mode: liên kết 2 chiều Số kg <-> Số phần
-        const kgInput = card.querySelector('.input-item-kg');
-        const porInput = card.querySelector('.input-item-portions');
-        const gramInput = card.querySelector('.input-item-gram');
-        const totalLeft = card.querySelector('.dish-total-left');
-        const totalRight = card.querySelector('.dish-total-kg');
-
-        function syncWeightCard(skipField) {
-          const grams = Number(item.amountPerPortion) || 200;
-          const por = Number(item.portions) || 0;
-          const kg = round2((grams * por) / 1000);
-          if (skipField !== 'kg') kgInput.value = kg;
-          if (skipField !== 'portions') porInput.value = por;
-          if (skipField !== 'gram') gramInput.value = grams;
-
-          const b = formatWeightBanner(item);
-          totalLeft.textContent = b.left;
-          totalRight.textContent = b.right;
-          updateTotalsAndCanvas();
-          scheduleAutoSave(false);
-        }
-
-        function setFromKg(kgValue, skipKgInput) {
-          const cleanKg = Math.max(0, Math.min(1000, Number(kgValue) || 0));
-          const grams = Number(item.amountPerPortion) || 200;
-          item.portions = Math.max(0, Math.round((cleanKg * 1000) / grams));
-          syncWeightCard(skipKgInput ? 'kg' : '');
-        }
-
-        kgInput.addEventListener('input', (e) => {
-          if (e.target.value !== '') {
-            setFromKg(e.target.value, true);
-          }
-        });
-        kgInput.addEventListener('blur', () => syncWeightCard(''));
-
-        card.querySelector('.btn-kg-minus').addEventListener('click', () => {
-          const curKg = ((Number(item.amountPerPortion) || 200) * (Number(item.portions) || 0)) / 1000;
-          setFromKg(Math.max(0, curKg - 1), false);
-        });
-        card.querySelector('.btn-kg-plus').addEventListener('click', () => {
-          const curKg = ((Number(item.amountPerPortion) || 200) * (Number(item.portions) || 0)) / 1000;
-          setFromKg(curKg + 1, false);
-        });
-
-        porInput.addEventListener('input', (e) => {
-          if (e.target.value !== '') {
-            item.portions = Math.max(0, Math.min(5000, Math.round(Number(e.target.value) || 0)));
-            syncWeightCard('portions');
-          }
-        });
-        porInput.addEventListener('blur', () => syncWeightCard(''));
-
-        card.querySelector('.btn-por-minus').addEventListener('click', () => {
-          item.portions = Math.max(0, (Number(item.portions) || 0) - 5);
-          syncWeightCard('');
-        });
-        card.querySelector('.btn-por-plus').addEventListener('click', () => {
-          item.portions = Math.min(5000, (Number(item.portions) || 0) + 5);
-          syncWeightCard('');
-        });
-
-        gramInput.addEventListener('input', (e) => {
-          const v = Number(e.target.value);
-          if (v >= 10) {
-            item.amountPerPortion = Math.min(5000, Math.round(v));
-            syncWeightCard('gram');
-          }
-        });
-        gramInput.addEventListener('blur', () => {
-          if (!item.amountPerPortion || item.amountPerPortion < 10) item.amountPerPortion = 200;
-          syncWeightCard('');
-        });
-
-        card.querySelector('.btn-gram-minus').addEventListener('click', () => {
-          item.amountPerPortion = Math.max(10, (Number(item.amountPerPortion) || 200) - 50);
-          syncWeightCard('');
-        });
-        card.querySelector('.btn-gram-plus').addEventListener('click', () => {
-          item.amountPerPortion = Math.min(5000, (Number(item.amountPerPortion) || 200) + 50);
-          syncWeightCard('');
-        });
-      }
-
-      dom.menuItemsContainer.appendChild(card);
-    });
-  }
-
-  dom.btnCopyFromLatest.addEventListener('click', () => {
-    const latest = state.menus.find((m) => m.date !== state.date && (m.items || []).length > 0);
-    if (!latest) return;
-    state.items = latest.items.map((it) => ({ ...it, id: makeId('dish') }));
-    state.note = latest.note || '';
-    dom.shoppingNoteInput.value = state.note;
-    renderQuickPickGrid();
-    renderMenuItemsList();
-    updateTotalsAndCanvas();
-    scheduleAutoSave(true);
-    showToast(`✅ Đã chép thực đơn từ ngày ${window.CanTinExport.formatDateShort(latest.date)}!`);
+  dom.quickSearchInput.addEventListener('input', (e) => {
+    state.quickSearch = e.target.value;
+    renderQuickPickList();
   });
 
-  dom.btnClearMenu.addEventListener('click', () => {
+  dom.quickPickFilters.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip-btn');
+    if (!btn) return;
+    state.quickPickFilter = btn.dataset.filter;
+    dom.quickPickFilters.querySelectorAll('.chip-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    renderQuickPickList();
+  });
+
+  // Form gõ món mới trong Sheet
+  function updateAddModeUI() {
+    const m = state.addMode;
+    dom.modeChoices.forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+    dom.addNumbersRow.hidden = m === 'note_only';
+    dom.addWeightAmtGroup.hidden = m !== 'weight';
+    dom.quickGramArea.hidden = m !== 'weight';
+    dom.addCountAmtGroup.hidden = m !== 'count';
+    dom.addCountUnitGroup.hidden = m !== 'count';
+    updateAddCalcPreview();
+  }
+
+  function updateAddCalcPreview() {
+    const g = Number(dom.dishGramInput.value) || 200;
+    const p = Number(dom.dishPortionsInput.value) || state.defaultPortions;
+    dom.addCalcPreview.textContent = `= ${window.CanTinExport.formatWeightMain(g * p)}`;
+    dom.gramMiniPills.forEach((btn) => btn.classList.toggle('active', Number(btn.dataset.gram) === g));
+  }
+
+  dom.modeChoices.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.addMode = btn.dataset.mode;
+      updateAddModeUI();
+    });
+  });
+
+  dom.gramMiniPills.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dom.dishGramInput.value = btn.dataset.gram;
+      updateAddCalcPreview();
+    });
+  });
+
+  dom.dishGramInput.addEventListener('input', updateAddCalcPreview);
+  dom.dishPortionsInput.addEventListener('input', updateAddCalcPreview);
+
+  dom.addDishForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = dom.dishNameInput.value.trim();
+    const mode = state.addMode;
+    const category = dom.dishCategorySelect.value;
+    const amountPerPortion =
+      mode === 'count'
+        ? Number(dom.dishCountPerPortionInput.value) || 2
+        : Number(dom.dishGramInput.value) || 200;
+    const unitLabel = mode === 'count' ? dom.dishUnitLabelInput.value.trim() || 'trứng' : 'g';
+    const portions = mode === 'note_only' ? 0 : Number(dom.dishPortionsInput.value) || state.defaultPortions;
+
+    if (addDishToCurrentMenu({ name, category, mode, amountPerPortion, unitLabel, portions })) {
+      if (dom.saveToLibraryCheck.checked) {
+        ensureInLibrary({ name, category, mode, amountPerPortion, unitLabel });
+      }
+      dom.dishNameInput.value = '';
+      dom.dishGramInput.value = '200';
+      updateAddCalcPreview();
+      closeAddSheet();
+    }
+  });
+
+  // -------- BẢNG TRƯỢT 2: SỬA CHI TIẾT 1 MÓN (2 CHIỀU KG <-> PHẦN) --------
+  function openEditSheet(itemId) {
+    const item = state.items.find((x) => x.id === itemId);
+    if (!item) return;
+
+    state.editingItemId = itemId;
+    state.editDraft = {
+      name: item.name,
+      mode: item.mode || 'weight',
+      amountPerPortion: Number(item.amountPerPortion) || (item.mode === 'count' ? 2 : 200),
+      unitLabel: item.unitLabel || (item.mode === 'count' ? 'trứng' : 'g'),
+      portions: Number(item.portions) || 0,
+      note: item.note || ''
+    };
+
+    dom.editDishName.value = state.editDraft.name;
+    dom.editDishNote.value = state.editDraft.note;
+    syncEditSheetUI('');
+    dom.editDishSheet.hidden = false;
+  }
+
+  function closeEditSheet() {
+    dom.editDishSheet.hidden = true;
+    state.editingItemId = null;
+    state.editDraft = null;
+  }
+
+  function syncEditSheetUI(skipField) {
+    const d = state.editDraft;
+    if (!d) return;
+
+    dom.editModePills.forEach((p) => p.classList.toggle('active', p.dataset.mode === d.mode));
+    dom.editWeightBox.hidden = d.mode !== 'weight';
+    dom.editCountBox.hidden = d.mode !== 'count';
+    dom.editNoteOnlyBox.hidden = d.mode !== 'note_only';
+
+    if (d.mode === 'weight') {
+      const g = Number(d.amountPerPortion) || 200;
+      const p = Number(d.portions) || 0;
+      const kg = round2((g * p) / 1000);
+      if (skipField !== 'kg') dom.editKgInput.value = kg;
+      if (skipField !== 'por') dom.editPorInput.value = p;
+      if (skipField !== 'gram') dom.editGramInput.value = g;
+      dom.editWeightSummary.textContent = `${window.CanTinExport.formatWeightMain(g * p)}  —  ${window.CanTinExport.formatNumberVi(p)} phần`;
+    } else if (d.mode === 'count') {
+      const per = Number(d.amountPerPortion) || 2;
+      const p = Number(d.portions) || 0;
+      const unit = (d.unitLabel || 'trứng').trim() || 'trứng';
+      if (skipField !== 'cper') dom.editCountPerInput.value = per;
+      if (skipField !== 'cunit') dom.editCountUnitInput.value = d.unitLabel || 'trứng';
+      if (skipField !== 'cpor') dom.editCountPorInput.value = p;
+      dom.editCountSummary.textContent = `${window.CanTinExport.formatDecimalVi(per * p)} ${unit}  —  ${window.CanTinExport.formatNumberVi(p)} phần`;
+    }
+  }
+
+  dom.btnCloseEditSheet.addEventListener('click', closeEditSheet);
+  dom.editDishSheet.addEventListener('click', (e) => {
+    if (e.target === dom.editDishSheet) closeEditSheet();
+  });
+
+  dom.editModePills.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.editDraft) return;
+      const nextMode = btn.dataset.mode;
+      state.editDraft.mode = nextMode;
+      if (nextMode === 'weight') {
+        if (!state.editDraft.amountPerPortion || state.editDraft.amountPerPortion < 10) {
+          state.editDraft.amountPerPortion = 200;
+        }
+        state.editDraft.unitLabel = 'g';
+        if (!state.editDraft.portions) state.editDraft.portions = state.defaultPortions;
+      } else if (nextMode === 'count') {
+        if (!state.editDraft.amountPerPortion || state.editDraft.amountPerPortion > 20) {
+          state.editDraft.amountPerPortion = 2;
+        }
+        if (!state.editDraft.unitLabel || state.editDraft.unitLabel === 'g') {
+          state.editDraft.unitLabel = 'trứng';
+        }
+        if (!state.editDraft.portions) state.editDraft.portions = state.defaultPortions;
+      }
+      syncEditSheetUI('');
+    });
+  });
+
+  // Tính 2 chiều kg <-> phần trong Sheet Sửa
+  function setEditFromKg(kgVal, skipKg) {
+    if (!state.editDraft) return;
+    const cleanKg = Math.max(0, Math.min(1000, Number(kgVal) || 0));
+    const g = Number(state.editDraft.amountPerPortion) || 200;
+    state.editDraft.portions = Math.max(0, Math.round((cleanKg * 1000) / g));
+    syncEditSheetUI(skipKg ? 'kg' : '');
+  }
+
+  dom.editKgInput.addEventListener('input', (e) => {
+    if (e.target.value !== '') setEditFromKg(e.target.value, true);
+  });
+  dom.editKgMinus.addEventListener('click', () => {
+    const curKg = ((Number(state.editDraft.amountPerPortion) || 200) * (Number(state.editDraft.portions) || 0)) / 1000;
+    setEditFromKg(Math.max(0, curKg - 1), false);
+  });
+  dom.editKgPlus.addEventListener('click', () => {
+    const curKg = ((Number(state.editDraft.amountPerPortion) || 200) * (Number(state.editDraft.portions) || 0)) / 1000;
+    setEditFromKg(curKg + 1, false);
+  });
+
+  dom.editPorInput.addEventListener('input', (e) => {
+    if (!state.editDraft || e.target.value === '') return;
+    state.editDraft.portions = Math.max(0, Math.min(5000, Math.round(Number(e.target.value) || 0)));
+    syncEditSheetUI('por');
+  });
+  dom.editPorMinus.addEventListener('click', () => {
+    state.editDraft.portions = Math.max(0, (Number(state.editDraft.portions) || 0) - 5);
+    syncEditSheetUI('');
+  });
+  dom.editPorPlus.addEventListener('click', () => {
+    state.editDraft.portions = Math.min(5000, (Number(state.editDraft.portions) || 0) + 5);
+    syncEditSheetUI('');
+  });
+
+  dom.editGramInput.addEventListener('input', (e) => {
+    if (!state.editDraft) return;
+    const v = Number(e.target.value);
+    if (v >= 10) {
+      state.editDraft.amountPerPortion = Math.min(5000, Math.round(v));
+      syncEditSheetUI('gram');
+    }
+  });
+  dom.editGramMinus.addEventListener('click', () => {
+    state.editDraft.amountPerPortion = Math.max(10, (Number(state.editDraft.amountPerPortion) || 200) - 50);
+    syncEditSheetUI('');
+  });
+  dom.editGramPlus.addEventListener('click', () => {
+    state.editDraft.amountPerPortion = Math.min(5000, (Number(state.editDraft.amountPerPortion) || 200) + 50);
+    syncEditSheetUI('');
+  });
+
+  // Trứng / cái trong Sheet Sửa
+  dom.editCountPerInput.addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    if (v > 0) {
+      state.editDraft.amountPerPortion = v;
+      syncEditSheetUI('cper');
+    }
+  });
+  dom.editCountUnitInput.addEventListener('input', (e) => {
+    state.editDraft.unitLabel = e.target.value;
+    syncEditSheetUI('cunit');
+  });
+  dom.editCountPorInput.addEventListener('input', (e) => {
+    if (e.target.value === '') return;
+    state.editDraft.portions = Math.max(0, Math.min(5000, Math.round(Number(e.target.value) || 0)));
+    syncEditSheetUI('cpor');
+  });
+  dom.editCountPorMinus.addEventListener('click', () => {
+    state.editDraft.portions = Math.max(0, (Number(state.editDraft.portions) || 0) - 5);
+    syncEditSheetUI('');
+  });
+  dom.editCountPorPlus.addEventListener('click', () => {
+    state.editDraft.portions = Math.min(5000, (Number(state.editDraft.portions) || 0) + 5);
+    syncEditSheetUI('');
+  });
+
+  dom.btnSaveEditingDish.addEventListener('click', () => {
+    const item = state.items.find((x) => x.id === state.editingItemId);
+    if (!item || !state.editDraft) return;
+    const newName = dom.editDishName.value.trim();
+    if (!newName) {
+      showToast('Tên món không được để trống nhé!');
+      return;
+    }
+    item.name = newName;
+    item.mode = state.editDraft.mode;
+    item.amountPerPortion = state.editDraft.amountPerPortion;
+    item.unitLabel = state.editDraft.unitLabel;
+    item.portions = item.mode === 'note_only' ? 0 : state.editDraft.portions;
+    item.note = dom.editDishNote.value.trim();
+
+    closeEditSheet();
+    renderSummary();
+    renderMenuList();
+    scheduleAutoSave(false);
+    showToast(`✓ Đã cập nhật: ${item.name}`);
+  });
+
+  dom.btnDeleteEditingDish.addEventListener('click', () => {
+    const item = state.items.find((x) => x.id === state.editingItemId);
+    if (!item) return;
     askConfirm(
-      'Xóa tất cả món của ngày này?',
-      'Ba có chắc muốn xóa hết các món đang hiển thị để lên lại từ đầu không?',
-      'Đồng ý xóa hết',
+      'Xóa món này?',
+      `Ba có chắc muốn bỏ món "${item.name}" khỏi thực đơn hôm nay không?`,
+      'Đồng ý xóa',
       () => {
-        state.items = [];
-        state.note = '';
-        dom.shoppingNoteInput.value = '';
-        renderQuickPickGrid();
-        renderMenuItemsList();
-        updateTotalsAndCanvas();
-        dom.downloadGuideBox.hidden = true;
-        showToast('Đã xóa sạch thực đơn để lên mới');
+        state.items = state.items.filter((x) => x.id !== item.id);
+        closeEditSheet();
+        renderSummary();
+        renderMenuList();
+        scheduleAutoSave(false);
+        showToast(`Đã bỏ món: ${item.name}`);
       }
     );
   });
 
-  // Ghi chú chung & Tên căn tin
+  // -------- MÀN HÌNH 2: XUẤT ẢNH GỬI ĐI CHỢ --------
+  function renderCanvasPreview() {
+    window.CanTinExport.renderToCanvas(dom.menuPreviewCanvas, {
+      canteenName: state.canteenName,
+      date: state.date,
+      defaultPortions: state.defaultPortions,
+      items: state.items,
+      note: state.note,
+      mode: state.exportMode
+    });
+  }
+
+  dom.btnModeShopping.addEventListener('click', () => {
+    state.exportMode = 'shopping';
+    dom.btnModeShopping.classList.add('active');
+    dom.btnModeMenu.classList.remove('active');
+    renderCanvasPreview();
+  });
+
+  dom.btnModeMenu.addEventListener('click', () => {
+    state.exportMode = 'menu';
+    dom.btnModeMenu.classList.add('active');
+    dom.btnModeShopping.classList.remove('active');
+    renderCanvasPreview();
+  });
+
   dom.shoppingNoteInput.addEventListener('input', (e) => {
     state.note = e.target.value;
     renderCanvasPreview();
@@ -1115,80 +1130,6 @@
     persistSettings();
     renderCanvasPreview();
   });
-
-  // -------- TỔNG KẾT, FLOATING BAR & CANVAS --------
-  let isExportSectionVisible = false;
-
-  function updateFloatingBar() {
-    const summary = window.CanTinExport.summarizeItems(state.items);
-    const shouldShow = state.activeTab === 'planner' && state.items.length > 0 && !isExportSectionVisible;
-    dom.floatingBar.hidden = !shouldShow;
-    if (shouldShow) {
-      const extra = summary.extraUnitsList.length > 0 ? ` + ${summary.extraUnitsList.join(' + ')}` : '';
-      dom.floatingSummary.textContent = `${window.CanTinExport.formatNumberVi(summary.totalPortions)} phần • ${window.CanTinExport.formatWeightMain(summary.totalGrams)}${extra}`;
-    }
-  }
-
-  if (typeof IntersectionObserver !== 'undefined' && dom.exportSection) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        isExportSectionVisible = entries.some((entry) => entry.isIntersecting);
-        updateFloatingBar();
-      },
-      { threshold: 0.12 }
-    );
-    observer.observe(dom.exportSection);
-  }
-
-  function renderCanvasPreview() {
-    window.CanTinExport.renderToCanvas(dom.menuPreviewCanvas, {
-      canteenName: state.canteenName,
-      date: state.date,
-      defaultPortions: state.defaultPortions,
-      items: state.items,
-      note: state.note,
-      mode: state.exportMode
-    });
-  }
-
-  function updateTotalsAndCanvas() {
-    const summary = window.CanTinExport.summarizeItems(state.items);
-    dom.summaryTotalPortions.textContent = `${window.CanTinExport.formatNumberVi(summary.totalPortions)} phần`;
-    dom.summaryTotalWeight.textContent = window.CanTinExport.formatWeightMain(summary.totalGrams);
-    dom.summaryDishCount.textContent = `${state.items.length} món`;
-
-    if (summary.extraUnitsList.length > 0) {
-      dom.summaryExtraUnits.hidden = false;
-      dom.summaryExtraUnits.textContent = `+ ${summary.extraUnitsList.join(' + ')}`;
-    } else {
-      dom.summaryExtraUnits.hidden = true;
-      dom.summaryExtraUnits.textContent = '';
-    }
-
-    updateFloatingBar();
-    renderCanvasPreview();
-  }
-
-  dom.btnJumpToExport.addEventListener('click', () => {
-    dom.exportSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-
-  // -------- BƯỚC 4: XUẤT ẢNH & LƯU DỮ LIỆU --------
-  function setExportMode(mode) {
-    state.exportMode = mode;
-    dom.btnModeShopping.classList.toggle('active', mode === 'shopping');
-    dom.btnModeMenu.classList.toggle('active', mode === 'menu');
-    renderCanvasPreview();
-  }
-
-  dom.btnModeShopping.addEventListener('click', () => setExportMode('shopping'));
-  dom.btnModeMenu.addEventListener('click', () => setExportMode('menu'));
-
-  function updateHistoryBadge() {
-    const count = state.menus.length;
-    dom.historyCountBadge.hidden = count === 0;
-    dom.historyCountBadge.textContent = String(count);
-  }
 
   function getExportFilename(dateStr, mode) {
     const prefix = mode === 'menu' ? 'ThucDon' : 'PhieuDiCho';
@@ -1229,11 +1170,9 @@
 
   dom.btnDownloadImage.addEventListener('click', async () => {
     if (state.items.length === 0) {
-      showToast('⚠️ Ba chưa thêm món ăn nào! Hãy chọn món ở Bước 2 trước nhé.');
-      dom.dishNameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast('Chưa có món nào để tải ảnh!');
       return;
     }
-
     renderCanvasPreview();
     await scheduleAutoSave(true);
     const filename = getExportFilename(state.date, state.exportMode);
@@ -1256,73 +1195,52 @@
   }
 
   dom.btnShareImage.addEventListener('click', async () => {
-    if (state.items.length === 0) {
-      showToast('⚠️ Ba hãy thêm ít nhất 1 món ăn trước nhé!');
-      return;
-    }
+    if (state.items.length === 0) return;
     renderCanvasPreview();
     await scheduleAutoSave(true);
     const filename = getExportFilename(state.date, state.exportMode);
     const blob = await canvasToPngBlob(dom.menuPreviewCanvas);
-    if (!blob) {
-      triggerDownloadFromCanvas(dom.menuPreviewCanvas, filename);
-      return;
-    }
+    if (!blob) return triggerDownloadFromCanvas(dom.menuPreviewCanvas, filename);
     try {
       const file = new File([blob], filename, { type: 'image/png' });
       await navigator.share({
         title: `Phiếu đi chợ ngày ${window.CanTinExport.formatDateShort(state.date)}`,
-        text: `Gửi thực đơn & số ký cần mua ${window.CanTinExport.formatDateVietnamese(state.date)}`,
         files: [file]
       });
-      showToast('✅ Đã mở hộp chia sẻ ảnh!');
     } catch (err) {
       if (err && err.name !== 'AbortError') {
         triggerDownloadFromCanvas(dom.menuPreviewCanvas, filename);
-        showToast('📸 Đã tải ảnh về máy để ba gửi qua Zalo!');
       }
     }
   });
 
   dom.btnCopyImage.addEventListener('click', async () => {
-    if (state.items.length === 0) {
-      showToast('⚠️ Ba chưa thêm món ăn nào!');
-      return;
-    }
+    if (state.items.length === 0) return;
     renderCanvasPreview();
     await scheduleAutoSave(true);
     const blob = await canvasToPngBlob(dom.menuPreviewCanvas);
     if (!blob || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
-      showToast('💡 Trình duyệt không hỗ trợ sao chép ảnh — Ba bấm nút xanh "TẢI ẢNH VỀ MÁY" nhé!');
+      showToast('Ba bấm nút xanh to "TẢI ẢNH VỀ MÁY" để gửi Zalo nhé!');
       return;
     }
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      showToast('✅ Đã sao chép ảnh! Mở Zalo rồi bấm Dán (Ctrl+V / Cmd+V) là gửi được ngay!');
+      showToast('✅ Đã sao chép ảnh! Dán thẳng vào Zalo là gửi được.');
     } catch (e) {
-      showToast('💡 Ba bấm nút xanh to "TẢI ẢNH VỀ MÁY" để gửi Zalo cho chắc nhé!');
+      showToast('Ba bấm nút xanh to "TẢI ẢNH VỀ MÁY" để gửi Zalo nhé!');
     }
   });
 
-  dom.btnSaveHistory.addEventListener('click', async () => {
-    if (state.items.length === 0) {
-      showToast('⚠️ Chưa có món ăn nào để lưu!');
-      return;
-    }
-    await scheduleAutoSave(true);
-    showToast('💾 Đã lưu thực đơn vào Lịch Sử & Rà Soát!');
-  });
-
-  // -------- TAB 2: KHO MÓN QUEN --------
+  // -------- MÀN HÌNH 3: KHO MÓN QUEN --------
   function syncLibFormMode() {
     const m = dom.libDishMode.value;
-    dom.libAmountGroup.hidden = m === 'note_only';
+    dom.libSpecRow.hidden = m === 'note_only';
     dom.libUnitGroup.hidden = m !== 'count';
     if (m === 'count') {
-      dom.libAmountLabel.textContent = 'Số lượng / 1 phần:';
+      dom.libAmountLabel.textContent = 'Số lượng/phần:';
       dom.libDishAmount.value = '2';
     } else {
-      dom.libAmountLabel.textContent = 'Gram / 1 phần:';
+      dom.libAmountLabel.textContent = 'Gram/phần:';
       dom.libDishAmount.value = '200';
     }
   }
@@ -1333,36 +1251,31 @@
     e.preventDefault();
     const name = dom.libDishName.value.trim();
     const mode = dom.libDishMode.value;
-    const amount = mode === 'count' ? Number(dom.libDishAmount.value) || 2 : Number(dom.libDishAmount.value) || 200;
-    const unitLabel = mode === 'count' ? dom.libDishUnit.value.trim() || 'trứng' : 'g';
-    const category = dom.libDishCategory.value;
+    const amt = mode === 'count' ? Number(dom.libDishAmount.value) || 2 : Number(dom.libDishAmount.value) || 200;
+    const unit = mode === 'count' ? dom.libDishUnit.value.trim() || 'trứng' : 'g';
+    const cat = dom.libDishCategory.value;
 
     if (!name) {
-      showToast('⚠️ Ba hãy nhập tên món quen mới nhé!');
-      dom.libDishName.focus();
+      showToast('Ba hãy nhập tên món quen mới nhé!');
+      return;
+    }
+    if (state.library.some((d) => d.name.trim().toLowerCase() === name.toLowerCase())) {
+      showToast('Món này đã có sẵn trong Kho rồi!');
       return;
     }
 
-    const exists = state.library.some((d) => d.name.trim().toLowerCase() === name.toLowerCase());
-    if (exists) {
-      showToast('⚠️ Món này đã có sẵn trong Kho Món Quen rồi!');
-      return;
-    }
-
-    await ensureInLibrary({ name, category, mode, amountPerPortion: amount, unitLabel });
+    await ensureInLibrary({ name, category: cat, mode, amountPerPortion: amt, unitLabel: unit });
     dom.libDishName.value = '';
     syncLibFormMode();
     renderLibraryTab();
-    showToast(`✅ Đã lưu "${name}" vào Kho Món Quen!`);
+    showToast(`✓ Đã lưu "${name}" vào Kho`);
   });
 
   dom.libraryFilters.addEventListener('click', (e) => {
-    const btn = e.target.closest('.filter-btn');
+    const btn = e.target.closest('.chip-btn');
     if (!btn) return;
     state.libraryFilter = btn.dataset.filter;
-    dom.libraryFilters.querySelectorAll('.filter-btn').forEach((b) => {
-      b.classList.toggle('active', b === btn);
-    });
+    dom.libraryFilters.querySelectorAll('.chip-btn').forEach((b) => b.classList.toggle('active', b === btn));
     renderLibraryTab();
   });
 
@@ -1373,35 +1286,27 @@
         : state.library.filter((d) => d.category === state.libraryFilter);
 
     if (list.length === 0) {
-      dom.libraryListContainer.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon">🍲</div>
-          <strong>Chưa có món nào trong mục này</strong>
-          <p>Ba có thể thêm món mới ở khung phía trên.</p>
-        </div>
-      `;
+      dom.libraryListContainer.innerHTML = `<div class="empty-box"><p>Chưa có món nào trong mục này.</p></div>`;
       return;
     }
 
     dom.libraryListContainer.innerHTML = '';
     list.forEach((dish) => {
-      const card = document.createElement('div');
-      card.className = 'lib-card';
-      card.innerHTML = `
-        <div class="lib-card-top">
-          <div>
-            <div class="lib-card-name">${escapeHtml(dish.name)}</div>
-            <div class="lib-card-meta">${escapeHtml(dish.category)} • ${escapeHtml(getDishMetaLabel(dish))}</div>
-          </div>
+      const row = document.createElement('div');
+      row.className = 'lib-row';
+      row.innerHTML = `
+        <div class="lib-row-info">
+          <div class="lib-row-name">${escapeHtml(dish.name)}</div>
+          <div class="lib-row-sub">${escapeHtml(dish.category)} • ${escapeHtml(getDishMetaShort(dish))}</div>
         </div>
-        <div class="lib-card-actions">
-          <button type="button" class="lib-add-btn">+ Đưa vào thực đơn</button>
-          <button type="button" class="lib-del-btn">🗑 Xóa</button>
+        <div class="lib-row-btns">
+          <button type="button" class="lib-plus-btn">+ Thêm</button>
+          <button type="button" class="lib-del-btn">Xóa</button>
         </div>
       `;
 
-      card.querySelector('.lib-add-btn').addEventListener('click', () => {
-        addDishToMenu({
+      row.querySelector('.lib-plus-btn').addEventListener('click', () => {
+        addDishToCurrentMenu({
           name: dish.name,
           category: dish.category,
           mode: dish.mode || 'weight',
@@ -1411,37 +1316,31 @@
         });
       });
 
-      card.querySelector('.lib-del-btn').addEventListener('click', () => {
-        askConfirm(
-          'Xóa món khỏi Kho Món Quen?',
-          `Ba có chắc muốn xóa món "${dish.name}" khỏi Kho Món Quen không?`,
-          'Đồng ý xóa',
-          async () => {
-            state.library = state.library.filter((d) => d.id !== dish.id);
-            cacheAllLocally();
-            renderLibraryTab();
-            renderQuickPickGrid();
-            if (state.serverConnected) {
-              apiRequest(`/api/library/${encodeURIComponent(dish.id)}`, { method: 'DELETE' }).catch(() => {});
-            }
-            showToast(`Đã xóa "${dish.name}" khỏi kho`);
+      row.querySelector('.lib-del-btn').addEventListener('click', () => {
+        askConfirm('Xóa món quen?', `Bỏ "${dish.name}" khỏi Kho Món Quen?`, 'Xóa', () => {
+          state.library = state.library.filter((d) => d.id !== dish.id);
+          cacheAllLocally();
+          renderLibraryTab();
+          if (state.serverConnected) {
+            apiRequest(`/api/library/${encodeURIComponent(dish.id)}`, { method: 'DELETE' }).catch(() => {});
           }
-        );
+          showToast(`Đã xóa "${dish.name}"`);
+        });
       });
 
-      dom.libraryListContainer.appendChild(card);
+      dom.libraryListContainer.appendChild(row);
     });
   }
 
-  // -------- TAB 3: LỊCH SỬ & RÀ SOÁT DỮ LIỆU --------
+  // -------- MÀN HÌNH 4: LỊCH SỬ & RÀ SOÁT --------
+  function updateHistoryBadge() {
+    const c = state.menus.length;
+    dom.historyCountBadge.hidden = c === 0;
+    dom.historyCountBadge.textContent = String(c);
+  }
+
   function populateHistoryMonthOptions() {
-    const monthsSet = new Set();
-    state.menus.forEach((m) => {
-      if (m.date && /^\d{4}-\d{2}/.test(m.date)) {
-        monthsSet.add(m.date.slice(0, 7));
-      }
-    });
-    const months = [...monthsSet].sort().reverse();
+    const months = [...new Set(state.menus.map((m) => (m.date || '').slice(0, 7)).filter((x) => /^\d{4}-\d{2}$/.test(x)))].sort().reverse();
     const prev = state.historyMonth;
     dom.historyMonthFilter.innerHTML = '<option value="ALL">Tất cả các tháng</option>';
     months.forEach((ym) => {
@@ -1467,13 +1366,9 @@
 
   function getFilteredMenus() {
     return state.menus.filter((entry) => {
-      if (state.historyMonth !== 'ALL' && !(entry.date || '').startsWith(state.historyMonth)) {
-        return false;
-      }
+      if (state.historyMonth !== 'ALL' && !(entry.date || '').startsWith(state.historyMonth)) return false;
       if (state.historySearch) {
-        const hit = (entry.items || []).some((it) =>
-          (it.name || '').toLowerCase().includes(state.historySearch)
-        );
+        const hit = (entry.items || []).some((it) => (it.name || '').toLowerCase().includes(state.historySearch));
         const noteHit = (entry.note || '').toLowerCase().includes(state.historySearch);
         return hit || noteHit;
       }
@@ -1483,91 +1378,62 @@
 
   function renderHistoryTab() {
     const list = getFilteredMenus();
-
-    let totalPortionsAll = 0;
-    let totalGramsAll = 0;
-    list.forEach((entry) => {
-      const s = window.CanTinExport.summarizeItems(entry.items || []);
-      totalPortionsAll += s.totalPortions;
-      totalGramsAll += s.totalGrams;
+    let totalPor = 0;
+    let totalG = 0;
+    list.forEach((e) => {
+      const s = window.CanTinExport.summarizeItems(e.items || []);
+      totalPor += s.totalPortions;
+      totalG += s.totalGrams;
     });
 
-    dom.auditDayCount.textContent = `${list.length} ngày`;
-    dom.auditTotalPortions.textContent = `${window.CanTinExport.formatNumberVi(totalPortionsAll)} phần`;
-    dom.auditTotalKg.textContent = window.CanTinExport.formatWeightMain(totalGramsAll);
+    dom.auditDayCount.textContent = String(list.length);
+    dom.auditTotalPortions.textContent = window.CanTinExport.formatNumberVi(totalPor);
+    dom.auditTotalKg.textContent = window.CanTinExport.formatWeightMain(totalG);
 
     if (list.length === 0) {
-      dom.historyListContainer.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon">📊</div>
-          <strong>Không tìm thấy thực đơn nào</strong>
-          <p>Thử đổi bộ lọc tháng hoặc từ khóa tìm kiếm, hoặc lưu thực đơn mới ở Tab Lên Thực Đơn.</p>
-        </div>
-      `;
+      dom.historyListContainer.innerHTML = `<div class="empty-box"><p>Chưa tìm thấy thực đơn nào phù hợp.</p></div>`;
       return;
     }
 
     dom.historyListContainer.innerHTML = '';
     list.forEach((entry) => {
       const s = window.CanTinExport.summarizeItems(entry.items || []);
-      const extraText = s.extraUnitsList.length > 0 ? ` + ${s.extraUnitsList.join(' + ')}` : '';
+      const extra = s.extraUnitsList.length > 0 ? ` + ${s.extraUnitsList.join(' + ')}` : '';
+      const dishSummary = (entry.items || [])
+        .map((it) => {
+          if (it.mode === 'note_only') return it.name;
+          if (it.mode === 'count') {
+            return `${it.name} (${round2((it.amountPerPortion || 2) * (it.portions || 0))} ${it.unitLabel || 'trứng'})`;
+          }
+          return `${it.name} (${window.CanTinExport.formatWeightMain((it.amountPerPortion || 200) * (it.portions || 0))})`;
+        })
+        .join(', ');
 
       const card = document.createElement('div');
-      card.className = 'history-card';
-
-      const chipsHtml = (entry.items || [])
-        .map((it) => {
-          if (it.mode === 'note_only') {
-            return `<span class="history-dish-chip">${escapeHtml(it.name)}</span>`;
-          }
-          if (it.mode === 'count') {
-            const totalCnt = round2((Number(it.amountPerPortion) || 2) * (Number(it.portions) || 0));
-            return `<span class="history-dish-chip"><strong>${escapeHtml(it.name)}</strong>: ${totalCnt} ${escapeHtml(it.unitLabel || 'trứng')} (${it.portions} phần)</span>`;
-          }
-          const totalG = (Number(it.amountPerPortion) || 200) * (Number(it.portions) || 0);
-          return `<span class="history-dish-chip"><strong>${escapeHtml(it.name)}</strong>: ${window.CanTinExport.formatWeightMain(totalG)} (${it.portions} phần)</span>`;
-        })
-        .join('');
-
+      card.className = 'hist-card';
       card.innerHTML = `
-        <div class="history-head">
-          <div class="history-date">${escapeHtml(window.CanTinExport.formatDateVietnamese(entry.date))}</div>
-          <div class="history-stats">${window.CanTinExport.formatNumberVi(s.totalPortions)} phần • ${window.CanTinExport.formatWeightMain(s.totalGrams)}${escapeHtml(extraText)}</div>
+        <div class="hist-head">
+          <span class="hist-date">${escapeHtml(window.CanTinExport.formatDateVietnamese(entry.date).replace(', ngày ', ', '))}</span>
+          <span class="hist-totals">${window.CanTinExport.formatNumberVi(s.totalPortions)} phần • ${window.CanTinExport.formatWeightMain(s.totalGrams)}${escapeHtml(extra)}</span>
         </div>
-        <div class="history-dishes">${chipsHtml}</div>
-        ${entry.note ? `<div style="font-size:var(--fs-sm);color:#78350F;font-weight:700;">Ghi chú: ${escapeHtml(entry.note)}</div>` : ''}
-        <div class="history-actions">
-          <button type="button" class="history-btn-open">✏️ Mở xem / sửa ngày này</button>
-          <button type="button" class="history-btn-reuse">🔄 Chép sang hôm nay</button>
-          <button type="button" class="history-btn-download">📸 Tải lại ảnh</button>
-          <button type="button" class="history-btn-delete">🗑 Xóa</button>
+        <div class="hist-dishes-text">${escapeHtml(dishSummary)}</div>
+        <div class="hist-actions">
+          <button type="button" class="hist-btn open">✏️ Mở xem / sửa</button>
+          <button type="button" class="hist-btn photo">📸 Tải ảnh ngày này</button>
+          <button type="button" class="hist-btn copy">🔄 Chép sang hôm nay</button>
+          <button type="button" class="hist-btn del">🗑 Xóa ngày này</button>
         </div>
       `;
 
-      card.querySelector('.history-btn-open').addEventListener('click', () => {
+      card.querySelector('.hist-btn.open').addEventListener('click', () => {
         loadMenuForDate(entry.date, false);
         switchTab('planner');
-        showToast(`📂 Đã mở thực đơn ngày ${window.CanTinExport.formatDateShort(entry.date)}`);
+        showToast(`Đã mở ngày ${window.CanTinExport.formatDateShort(entry.date)}`);
       });
 
-      card.querySelector('.history-btn-reuse').addEventListener('click', () => {
-        const today = getTodayOffsetISO(0);
-        state.date = today;
-        state.items = (entry.items || []).map((it) => ({ ...it, id: makeId('dish') }));
-        state.note = entry.note || '';
-        dom.shoppingNoteInput.value = state.note;
-        renderDateUI();
-        renderQuickPickGrid();
-        renderMenuItemsList();
-        updateTotalsAndCanvas();
-        scheduleAutoSave(true);
-        switchTab('planner');
-        showToast('✅ Đã chép thực đơn sang Hôm nay!');
-      });
-
-      card.querySelector('.history-btn-download').addEventListener('click', () => {
-        const tempCanvas = document.createElement('canvas');
-        window.CanTinExport.renderToCanvas(tempCanvas, {
+      card.querySelector('.hist-btn.photo').addEventListener('click', () => {
+        const c = document.createElement('canvas');
+        window.CanTinExport.renderToCanvas(c, {
           canteenName: entry.canteenName || state.canteenName,
           date: entry.date,
           defaultPortions: entry.defaultPortions,
@@ -1575,17 +1441,29 @@
           note: entry.note || '',
           mode: 'shopping'
         });
-        const filename = getExportFilename(entry.date, 'shopping');
-        triggerDownloadFromCanvas(tempCanvas, filename);
-        showToast(`📸 Đã tải lại ảnh: ${filename}`);
+        triggerDownloadFromCanvas(c, getExportFilename(entry.date, 'shopping'));
+        showToast(`📸 Đã tải ảnh ngày ${window.CanTinExport.formatDateShort(entry.date)}`);
       });
 
-      card.querySelector('.history-btn-delete').addEventListener('click', () => {
+      card.querySelector('.hist-btn.copy').addEventListener('click', () => {
+        state.date = getTodayOffsetISO(0);
+        state.items = (entry.items || []).map((it) => ({ ...it, id: makeId('dish') }));
+        state.note = entry.note || '';
+        dom.shoppingNoteInput.value = state.note;
+        renderDateUI();
+        renderSummary();
+        renderMenuList();
+        scheduleAutoSave(true);
+        switchTab('planner');
+        showToast('✓ Đã chép thực đơn sang Hôm nay!');
+      });
+
+      card.querySelector('.hist-btn.del').addEventListener('click', () => {
         askConfirm(
           'Xóa lịch sử ngày này?',
-          `Ba có chắc muốn xóa dữ liệu thực đơn ${window.CanTinExport.formatDateVietnamese(entry.date)} không?`,
+          `Xóa thực đơn ngày ${window.CanTinExport.formatDateShort(entry.date)} khỏi dữ liệu?`,
           'Đồng ý xóa',
-          async () => {
+          () => {
             state.menus = state.menus.filter((m) => m.date !== entry.date);
             cacheAllLocally();
             updateHistoryBadge();
@@ -1603,20 +1481,16 @@
     });
   }
 
-  // Xuất file Excel CSV để rà soát
   dom.btnExportCsv.addEventListener('click', () => {
     const monthParam = state.historyMonth !== 'ALL' ? `?month=${encodeURIComponent(state.historyMonth)}` : '';
     if (state.serverConnected) {
       window.location.href = `/api/export/csv${monthParam}`;
-      showToast('📥 Đang tải file Excel (CSV) rà soát...');
+      showToast('📥 Đang tải file Excel rà soát...');
       return;
     }
 
-    // Dự phòng xuất CSV trực tiếp trên trình duyệt nếu chạy offline
     const list = getFilteredMenus();
-    const rows = [
-      ['Ngày', 'STT', 'Tên món ăn', 'Loại món', 'Định lượng/phần', 'Số phần', 'Tổng cần mua', 'Ghi chú']
-    ];
+    const rows = [['Ngày', 'STT', 'Tên món ăn', 'Loại món', 'Định lượng/phần', 'Số phần', 'Tổng cần mua', 'Ghi chú']];
     list.forEach((menu) => {
       (menu.items || []).forEach((it, idx) => {
         let per = '';
@@ -1635,22 +1509,20 @@
 
     const csvText =
       '\uFEFF' +
-      rows
-        .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
-        .join('\r\n');
+      rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `RaSoat_ThucDon_CanTin.csv`;
+    a.download = 'RaSoat_ThucDon_CanTin.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    showToast('📥 Đã tải file Excel (CSV) rà soát!');
+    showToast('📥 Đã tải file Excel rà soát!');
   });
 
-  // -------- KHỞI CHẠY & ĐỒNG BỘ DỮ LIỆU --------
+  // -------- KHỞI CHẠY --------
   async function init() {
     updateAddModeUI();
     syncLibFormMode();
@@ -1665,10 +1537,14 @@
       state.defaultPortions = Number(data.settings && data.settings.lastPortions) || 35;
       state.library = Array.isArray(data.library) && data.library.length > 0 ? data.library : FALLBACK_LIBRARY.slice();
       state.menus = Array.isArray(data.menus) ? data.menus : [];
-      state.date = data.today || getTodayOffsetISO(0);
+      const todayISO = data.today || getTodayOffsetISO(0);
+      if (state.menus.length === 0) {
+        state.menus = [buildFallbackSeedMenu(todayISO)];
+      }
+      const hasToday = state.menus.some((m) => m.date === todayISO);
+      state.date = hasToday ? todayISO : (state.menus[0] ? state.menus[0].date : todayISO);
       cacheAllLocally();
     } catch (err) {
-      // Dự phòng offline khi mở file trực tiếp
       state.serverConnected = false;
       state.storageType = 'offline';
       const localSettings = safeLoadJSON(STORAGE_KEYS.SETTINGS, {});
@@ -1678,11 +1554,17 @@
       state.library = safeLoadJSON(STORAGE_KEYS.LIBRARY, FALLBACK_LIBRARY.slice());
       const todayISO = getTodayOffsetISO(0);
       const savedMenus = safeLoadJSON(STORAGE_KEYS.MENUS, null);
-      state.menus = Array.isArray(savedMenus) && savedMenus.length > 0 ? savedMenus : [buildFallbackSeedMenu(todayISO)];
-      state.date = todayISO;
+      if (Array.isArray(savedMenus) && savedMenus.length > 0) {
+        state.menus = savedMenus;
+      } else {
+        state.menus = [buildFallbackSeedMenu(todayISO)];
+      }
+      // Nếu mở lần đầu hôm nay mà hôm qua có thực đơn mẫu (hoặc hôm nay có), mở hôm nay; nếu hôm nay trống mà chỉ có 1 bản mẫu cũ ngày hôm qua -> mở ngày đó cho dễ thấy!
+      const hasToday = state.menus.some((m) => m.date === todayISO);
+      state.date = hasToday ? todayISO : (state.menus[0] ? state.menus[0].date : todayISO);
     }
 
-    updateSyncPill();
+    updateSyncStatus();
     applyFontSize(state.fontSize, false);
     dom.canteenNameInput.value = state.canteenName;
     dom.headerCanteenTitle.textContent = state.canteenName.toUpperCase();
@@ -1690,7 +1572,9 @@
     loadMenuForDate(state.date, false);
 
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => renderCanvasPreview());
+      document.fonts.ready.then(() => {
+        if (state.activeTab === 'export') renderCanvasPreview();
+      });
     }
   }
 

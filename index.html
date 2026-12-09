@@ -2,510 +2,468 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0" />
-  <title>Căn Tin Cơm Trưa — Lên Thực Đơn &amp; Tính Đồ Đi Chợ</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#8C3311" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Căn Tin Cơm Trưa — Lên Thực Đơn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="font-large">
-  <!-- THANH TIÊU ĐỀ TRÊN CÙNG -->
-  <header class="top-header">
-    <div class="header-inner">
-      <div class="brand-area">
-        <div class="brand-icon" aria-hidden="true">🍚</div>
-        <div>
-          <h1 class="brand-title" id="headerCanteenTitle">CĂN TIN CƠM TRƯA</h1>
-          <div class="brand-sub-row">
-            <p class="brand-subtitle">Lên thực đơn hằng ngày &amp; tính đồ đi chợ</p>
-            <span class="sync-pill" id="syncStatusPill">💾 Đang kết nối lưu dữ liệu...</span>
-          </div>
+  <div class="app-shell">
+    <!-- THANH ĐẦU GỌN 1 DÒNG KIỂU APP ĐIỆN THOẠI -->
+    <header class="app-header">
+      <div class="header-left">
+        <span class="app-logo" aria-hidden="true">🍚</span>
+        <div class="header-text">
+          <h1 class="app-title" id="headerCanteenTitle">CĂN TIN CƠM TRƯA</h1>
+          <span class="sync-dot" id="syncStatusText">Đã lưu tự động</span>
         </div>
       </div>
-
-      <div class="font-controls" role="group" aria-label="Chỉnh cỡ chữ">
-        <span class="font-label">Cỡ chữ:</span>
-        <button type="button" class="font-btn" data-size="normal" id="btnFontNormal">Vừa</button>
-        <button type="button" class="font-btn active" data-size="large" id="btnFontLarge">To</button>
-        <button type="button" class="font-btn" data-size="xlarge" id="btnFontXLarge">Rất To</button>
-      </div>
-    </div>
-
-    <!-- THANH CHUYỂN TAB TO RÕ -->
-    <nav class="main-tabs" role="tablist" aria-label="Các mục chính">
-      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="planner" id="tabBtnPlanner">
-        <span class="tab-emoji" aria-hidden="true">📋</span>
-        <span>Lên Thực Đơn</span>
+      <button type="button" class="font-toggle-btn" id="btnToggleFont" aria-label="Đổi cỡ chữ to hơn">
+        <span id="fontToggleLabel">A+ Rất to</span>
       </button>
-      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="library" id="tabBtnLibrary">
-        <span class="tab-emoji" aria-hidden="true">🍲</span>
-        <span>Kho Món Quen</span>
-      </button>
-      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="history" id="tabBtnHistory">
-        <span class="tab-emoji" aria-hidden="true">📊</span>
-        <span>Lịch Sử &amp; Rà Soát</span>
-        <span class="tab-badge" id="historyCountBadge" hidden>0</span>
-      </button>
-    </nav>
-  </header>
+    </header>
 
-  <main class="main-container">
-    <!-- ========================================================= -->
-    <!-- TAB 1: LÊN THỰC ĐƠN (MẶC ĐỊNH MỞ NGAY)                    -->
-    <!-- ========================================================= -->
-    <section id="tab-planner" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnPlanner">
+    <!-- NỘI DUNG CHÍNH THEO TỪNG TAB -->
+    <main class="app-body">
 
-      <!-- BƯỚC 1: NGÀY THÁNG & SỐ PHẦN MẶC ĐỊNH -->
-      <div class="card step-card">
-        <div class="step-header">
-          <span class="step-number">1</span>
-          <h2 class="step-title">Chọn Ngày Thực Đơn &amp; Số Phần Mặc Định</h2>
+      <!-- ===================================================== -->
+      <!-- MÀN HÌNH 1: THỰC ĐƠN HẰNG NGÀY (GỌN, SẠCH, 1 CHẠM)    -->
+      <!-- ===================================================== -->
+      <section id="view-planner" class="view-panel active">
+        <!-- Thanh chọn ngày 1 dòng -->
+        <div class="date-bar">
+          <button type="button" class="date-nav-btn" id="btnPrevDay" aria-label="Ngày trước">◀</button>
+          <label class="date-center-btn" for="menuDateInput">
+            <span class="date-main-text" id="menuDateReadable">Thứ Tư, 09/12/2026</span>
+            <span class="date-sub-hint" id="dateRelativeHint">Bấm để chọn ngày khác</span>
+            <input type="date" id="menuDateInput" class="hidden-date-input" />
+          </label>
+          <button type="button" class="date-nav-btn" id="btnNextDay" aria-label="Ngày sau">▶</button>
         </div>
 
-        <div class="step1-grid">
-          <!-- Chọn ngày tháng -->
-          <div class="control-block">
-            <label for="menuDateInput" class="field-label">Ngày nấu thực đơn:</label>
-            <div class="quick-row">
-              <button type="button" class="pill-btn" id="btnDateToday">Hôm nay</button>
-              <button type="button" class="pill-btn" id="btnDateTomorrow">Ngày mai</button>
-              <button type="button" class="pill-btn" id="btnDateNext2">Ngày kia</button>
-            </div>
-            <div class="date-input-wrap">
-              <input type="date" id="menuDateInput" class="big-input date-input" />
-            </div>
-            <div class="date-display-banner" id="menuDateReadable">Thứ Ba, ngày 08/12/2026</div>
+        <!-- Bảng tổng kết to rõ (2 con số quan trọng nhất) -->
+        <div class="hero-summary">
+          <div class="hero-stat parts">
+            <span class="hero-label">Tổng số phần</span>
+            <strong class="hero-num" id="summaryTotalPortions">0 phần</strong>
+            <span class="hero-sub" id="summaryDishCount">0 món ăn</span>
           </div>
-
-          <!-- Chọn số phần mặc định khi thêm món mới -->
-          <div class="control-block">
-            <label for="defaultPortionsInput" class="field-label">🍱 Số phần mặc định cho món mới:</label>
-            <div class="stepper-box">
-              <button type="button" class="step-btn minus" id="btnPortionsMinus5" aria-label="Giảm 5 phần">−5</button>
-              <button type="button" class="step-btn minus" id="btnPortionsMinus1" aria-label="Giảm 1 phần">−1</button>
-              <input type="number" id="defaultPortionsInput" class="stepper-input" value="35" min="1" max="5000" inputmode="numeric" />
-              <button type="button" class="step-btn plus" id="btnPortionsPlus1" aria-label="Tăng 1 phần">+1</button>
-              <button type="button" class="step-btn plus" id="btnPortionsPlus5" aria-label="Tăng 5 phần">+5</button>
-            </div>
-            <div class="quick-row">
-              <button type="button" class="pill-btn portion-preset" data-portions="15">15 phần</button>
-              <button type="button" class="pill-btn portion-preset" data-portions="20">20 phần</button>
-              <button type="button" class="pill-btn portion-preset" data-portions="30">30 phần</button>
-              <button type="button" class="pill-btn portion-preset" data-portions="35">35 phần</button>
-              <button type="button" class="pill-btn portion-preset" data-portions="40">40 phần</button>
-              <button type="button" class="pill-btn portion-preset" data-portions="50">50 phần</button>
-            </div>
-            <p class="mini-hint">Mỗi món bên dưới chỉnh riêng số kg hoặc số phần thoải mái (tự cộng tổng số phần ở Bước 3).</p>
+          <div class="hero-stat weight">
+            <span class="hero-label">Tổng cần mua</span>
+            <strong class="hero-num" id="summaryTotalWeight">0 kg</strong>
+            <span class="hero-sub" id="summaryExtraUnits">Định lượng 200g/phần</span>
           </div>
         </div>
-      </div>
 
-      <!-- BƯỚC 2: THÊM MÓN ĂN -->
-      <div class="card step-card">
-        <div class="step-header">
-          <span class="step-number">2</span>
-          <h2 class="step-title">Thêm Món Ăn (Tự động tính 200g / 1 phần)</h2>
+        <!-- 2 nút hành động chính SIÊU TO -->
+        <div class="primary-action-pair">
+          <button type="button" class="big-cta add" id="btnOpenAddSheet">
+            ＋ Thêm Món
+          </button>
+          <button type="button" class="big-cta photo" id="btnGoToExport">
+            📸 Tải Ảnh Chợ
+          </button>
         </div>
 
-        <!-- Form gõ món mới trực tiếp -->
-        <form id="addDishForm" class="add-dish-form" autocomplete="off">
-          <!-- Chọn kiểu tính của món -->
-          <div class="dish-mode-selector" role="radiogroup" aria-label="Kiểu tính món ăn">
-            <button type="button" class="dish-mode-btn active" data-mode="weight">
-              ⚖️ Tính theo kg / gram (200g/phần)
-            </button>
-            <button type="button" class="dish-mode-btn" data-mode="count">
-              🥚 Tính theo trứng / cái / con
-            </button>
-            <button type="button" class="dish-mode-btn" data-mode="note_only">
-              📋 Chỉ ghi tên món (VD: Canh, Bánh mì)
-            </button>
+        <!-- Thanh tiêu đề danh sách -->
+        <div class="list-section-head">
+          <h2 class="section-label">Danh sách món hôm nay</h2>
+          <div class="head-mini-actions">
+            <button type="button" class="text-action-btn blue" id="btnCopyFromLatest" hidden>Chép ngày cũ</button>
+            <button type="button" class="text-action-btn red" id="btnClearMenu" hidden>Xóa hết</button>
           </div>
+        </div>
 
-          <div class="form-row-main">
-            <div class="input-group grow">
-              <label for="dishNameInput" class="field-label">Tên món ăn:</label>
-              <input
-                type="text"
-                id="dishNameInput"
-                class="big-input"
-                placeholder="Gõ tên món... VD: Thịt kho tiêu, Cá basa kho"
-              />
+        <!-- Danh sách từng món (tối giản, dễ quét bằng mắt) -->
+        <div id="menuItemsContainer" class="dish-list">
+          <!-- JS render -->
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- MÀN HÌNH 2: XUẤT ẢNH GỬI NGƯỜI ĐI CHỢ                 -->
+      <!-- ===================================================== -->
+      <section id="view-export" class="view-panel" hidden>
+        <!-- Nút tải ảnh to nhất ngay đầu màn hình -->
+        <button type="button" class="giant-green-btn" id="btnDownloadImage">
+          📸 TẢI ẢNH VỀ MÁY (GỬI ZALO)
+        </button>
+
+        <div class="export-sub-btns">
+          <button type="button" class="sub-export-btn primary-blue" id="btnShareImage" hidden>
+            📤 Gửi thẳng qua Zalo
+          </button>
+          <button type="button" class="sub-export-btn" id="btnCopyImage">
+            📋 Sao chép ảnh
+          </button>
+        </div>
+
+        <!-- Hướng dẫn sau khi tải xong -->
+        <div class="guide-banner" id="downloadGuideBox" hidden>
+          <strong>✅ Đã tải ảnh về máy!</strong>
+          <p>Ba mở <strong>Zalo</strong> → chọn người đi chợ → bấm <strong>Gửi ảnh</strong> → chọn tấm ảnh mới nhất.</p>
+        </div>
+
+        <!-- Chọn 2 kiểu ảnh -->
+        <div class="segment-control" role="radiogroup" aria-label="Kiểu ảnh">
+          <button type="button" class="segment-btn active" id="btnModeShopping">🛒 Gửi người đi chợ</button>
+          <button type="button" class="segment-btn" id="btnModeMenu">📋 Thực đơn dán tường</button>
+        </div>
+
+        <!-- Xem trước ảnh thật -->
+        <div class="preview-card">
+          <div class="preview-hint">Hình bên dưới là tấm ảnh sẽ gửi đi:</div>
+          <canvas id="menuPreviewCanvas"></canvas>
+        </div>
+
+        <!-- Ghi chú dặn đi chợ & tên căn tin -->
+        <div class="simple-card">
+          <label for="shoppingNoteInput" class="field-title">📝 Ghi chú dặn người đi chợ (nếu có)</label>
+          <textarea
+            id="shoppingNoteInput"
+            class="mob-input mob-textarea"
+            rows="2"
+            placeholder="VD: Mua thịt ba chỉ tươi, rau muống non..."
+          ></textarea>
+
+          <label for="canteenNameInput" class="field-title mt-14">🏪 Tên căn tin (in trên đầu ảnh)</label>
+          <input
+            type="text"
+            id="canteenNameInput"
+            class="mob-input"
+            value="CĂN TIN CƠM TRƯA"
+            placeholder="Nhập tên căn tin..."
+          />
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- MÀN HÌNH 3: KHO MÓN QUEN                              -->
+      <!-- ===================================================== -->
+      <section id="view-library" class="view-panel" hidden>
+        <div class="simple-card">
+          <h2 class="card-heading">Thêm món quen mới</h2>
+          <form id="libraryAddForm" class="stack-form" autocomplete="off">
+            <input type="text" id="libDishName" class="mob-input" placeholder="Tên món... VD: Cá thu sốt cà" />
+
+            <div class="two-col-row">
+              <select id="libDishMode" class="mob-input">
+                <option value="weight">Tính kg (200g/phần)</option>
+                <option value="count">Tính trứng / cái</option>
+                <option value="note_only">Chỉ ghi tên món</option>
+              </select>
+              <select id="libDishCategory" class="mob-input">
+                <option value="Món mặn">Món mặn</option>
+                <option value="Món sáng / Kèm">Món sáng/Kèm</option>
+                <option value="Món xào">Món xào/Rau</option>
+                <option value="Món canh">Món canh</option>
+              </select>
             </div>
 
-            <!-- Nhóm nhập khi tính theo kg/gram -->
-            <div class="input-group gram-group" id="addWeightAmtGroup">
-              <label for="dishGramInput" class="field-label">Gram / 1 phần:</label>
-              <div class="gram-input-wrap">
-                <input
-                  type="number"
-                  id="dishGramInput"
-                  class="big-input gram-input"
-                  value="200"
-                  min="10"
-                  max="5000"
-                  step="10"
-                  inputmode="numeric"
-                />
-                <span class="unit-tag">gram</span>
+            <div class="two-col-row" id="libSpecRow">
+              <div class="inline-field" id="libAmountGroup">
+                <label for="libDishAmount" id="libAmountLabel">Gram/phần:</label>
+                <input type="number" id="libDishAmount" class="mob-input num-center" value="200" min="1" max="5000" inputmode="numeric" />
+              </div>
+              <div class="inline-field" id="libUnitGroup" hidden>
+                <label for="libDishUnit">Đơn vị:</label>
+                <input type="text" id="libDishUnit" class="mob-input num-center" value="trứng" />
               </div>
             </div>
 
-            <!-- Nhóm nhập khi tính theo trứng/cái/con -->
-            <div class="input-group gram-group" id="addCountAmtGroup" hidden>
-              <label for="dishCountPerPortionInput" class="field-label">Mấy cái / 1 phần:</label>
-              <input
-                type="number"
-                id="dishCountPerPortionInput"
-                class="big-input center-num"
-                value="2"
-                min="1"
-                max="100"
-                step="1"
-                inputmode="numeric"
-              />
-            </div>
-            <div class="input-group unit-group" id="addCountUnitGroup" hidden>
-              <label for="dishUnitLabelInput" class="field-label">Đơn vị:</label>
-              <input
-                type="text"
-                id="dishUnitLabelInput"
-                class="big-input center-num"
-                value="trứng"
-                placeholder="trứng, con, miếng..."
-              />
-            </div>
-
-            <!-- Nhóm nhập số phần của món mới -->
-            <div class="input-group por-group" id="addPortionsGroup">
-              <label for="dishPortionsInput" class="field-label">Số phần món này:</label>
-              <input
-                type="number"
-                id="dishPortionsInput"
-                class="big-input center-num"
-                value="35"
-                min="1"
-                max="5000"
-                inputmode="numeric"
-              />
-            </div>
-          </div>
-
-          <div class="form-row-sub">
-            <div class="quick-gram-area" id="quickGramArea">
-              <span class="mini-label">Chọn nhanh gram:</span>
-              <button type="button" class="pill-btn gram-preset" data-gram="100">100g</button>
-              <button type="button" class="pill-btn gram-preset" data-gram="150">150g</button>
-              <button type="button" class="pill-btn gram-preset active" data-gram="200">200g (Chuẩn)</button>
-              <button type="button" class="pill-btn gram-preset" data-gram="250">250g</button>
-              <button type="button" class="pill-btn gram-preset" data-gram="300">300g</button>
-              <span class="calc-preview-chip" id="addCalcPreview">→ 7 kg (35 phần)</span>
-            </div>
-
-            <div class="quick-cat-area">
-              <span class="mini-label">Loại món:</span>
-              <button type="button" class="cat-pill active" data-cat="Món mặn">🍖 Món mặn</button>
-              <button type="button" class="cat-pill" data-cat="Món sáng / Kèm">🍳 Món sáng/Kèm</button>
-              <button type="button" class="cat-pill" data-cat="Món xào">🥬 Món xào/Rau</button>
-              <button type="button" class="cat-pill" data-cat="Món canh">🥣 Món canh</button>
-            </div>
-          </div>
-
-          <div class="form-submit-row">
-            <label class="checkbox-label">
-              <input type="checkbox" id="saveToLibraryCheck" checked />
-              <span>Lưu vào Kho Món Quen để lần sau bấm 1 chạm</span>
-            </label>
-            <button type="submit" class="primary-btn add-btn" id="btnAddDishSubmit">
-              ➕ THÊM MÓN VÀO THỰC ĐƠN
-            </button>
-          </div>
-        </form>
-
-        <!-- Bấm chọn nhanh từ Kho Món Quen -->
-        <div class="quick-pick-section">
-          <div class="quick-pick-header">
-            <h3 class="sub-heading">👇 Hoặc bấm 1 chạm để chọn món quen của căn tin:</h3>
-            <div class="filter-pills" id="quickPickFilters">
-              <button type="button" class="filter-btn active" data-filter="Tất cả">Tất cả</button>
-              <button type="button" class="filter-btn" data-filter="Món mặn">🍖 Món mặn</button>
-              <button type="button" class="filter-btn" data-filter="Món sáng / Kèm">🍳 Món sáng/Kèm</button>
-              <button type="button" class="filter-btn" data-filter="Món xào">🥬 Món xào</button>
-              <button type="button" class="filter-btn" data-filter="Món canh">🥣 Món canh</button>
-            </div>
-          </div>
-          <div class="quick-pick-grid" id="quickPickGrid">
-            <!-- JS render -->
-          </div>
-        </div>
-      </div>
-
-      <!-- BƯỚC 3: DANH SÁCH THỰC ĐƠN ĐÃ CHỌN -->
-      <div class="card step-card">
-        <div class="step-header space-between">
-          <div class="step-header-left">
-            <span class="step-number">3</span>
-            <div>
-              <h2 class="step-title">Danh Sách Thực Đơn &amp; Tính Số Ký / Phần</h2>
-              <span class="autosave-status" id="autoSaveStatus">✓ Đã lưu tự động</span>
-            </div>
-          </div>
-          <div class="step3-top-actions">
-            <button type="button" class="secondary-action-btn" id="btnCopyFromLatest" hidden>
-              📋 Chép từ ngày gần nhất
-            </button>
-            <button type="button" class="danger-outline-btn" id="btnClearMenu" hidden>
-              🗑 Xóa làm lại
-            </button>
-          </div>
+            <button type="submit" class="full-primary-btn">➕ Lưu vào Kho Món Quen</button>
+          </form>
         </div>
 
-        <!-- Tóm tắt tổng cộng 3 ô to rõ -->
-        <div class="summary-strip three-cols" id="menuSummaryStrip">
-          <div class="summary-item amber">
-            <span class="summary-label">Tổng số phần ăn</span>
-            <strong class="summary-value" id="summaryTotalPortions">0 phần</strong>
-          </div>
-          <div class="summary-item highlight">
-            <span class="summary-label">Tổng đồ ăn cần mua</span>
-            <strong class="summary-value" id="summaryTotalWeight">0 kg</strong>
-            <span class="summary-sub" id="summaryExtraUnits" hidden></span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">Tổng số món</span>
-            <strong class="summary-value" id="summaryDishCount">0 món</strong>
-          </div>
+        <div class="chip-scroll" id="libraryFilters">
+          <button type="button" class="chip-btn active" data-filter="Tất cả">Tất cả</button>
+          <button type="button" class="chip-btn" data-filter="Món mặn">Món mặn</button>
+          <button type="button" class="chip-btn" data-filter="Món sáng / Kèm">Món sáng/Kèm</button>
+          <button type="button" class="chip-btn" data-filter="Món xào">Món xào</button>
+          <button type="button" class="chip-btn" data-filter="Món canh">Món canh</button>
         </div>
 
-        <!-- Danh sách thẻ món ăn -->
-        <div id="menuItemsContainer" class="menu-items-list">
+        <div id="libraryListContainer" class="lib-list">
           <!-- JS render -->
         </div>
+      </section>
 
-        <!-- Ghi chú thêm & Tên căn tin -->
-        <div class="extra-fields">
-          <div class="input-group">
-            <label for="shoppingNoteInput" class="field-label">Ghi chú dặn người đi chợ (nếu có):</label>
-            <textarea
-              id="shoppingNoteInput"
-              class="big-input note-textarea"
-              rows="2"
-              placeholder="VD: Mua thịt ba chỉ tươi, lá giang non, hành ngò, ớt..."
-            ></textarea>
+      <!-- ===================================================== -->
+      <!-- MÀN HÌNH 4: LỊCH SỬ & RÀ SOÁT                         -->
+      <!-- ===================================================== -->
+      <section id="view-history" class="view-panel" hidden>
+        <div class="simple-card">
+          <div class="history-top-row">
+            <h2 class="card-heading">Rà soát thực đơn cũ</h2>
+            <button type="button" class="excel-mini-btn" id="btnExportCsv">📥 Xuất Excel</button>
           </div>
-          <div class="input-group canteen-name-group">
-            <label for="canteenNameInput" class="field-label">Tên căn tin (in trên đầu ảnh):</label>
-            <input
-              type="text"
-              id="canteenNameInput"
-              class="big-input"
-              value="CĂN TIN CƠM TRƯA"
-              placeholder="Nhập tên căn tin..."
-            />
-          </div>
-        </div>
-      </div>
 
-      <!-- BƯỚC 4: XEM TRƯỚC & TẢI ẢNH GỬI ĐI CHỢ -->
-      <div class="card step-card export-card" id="exportSection">
-        <div class="step-header">
-          <span class="step-number green">4</span>
-          <h2 class="step-title">Xem Trước &amp; Tải Ảnh Gửi Người Đi Chợ</h2>
-        </div>
-
-        <!-- Chọn kiểu ảnh -->
-        <div class="export-mode-bar" role="radiogroup" aria-label="Chọn kiểu ảnh xuất ra">
-          <button type="button" class="mode-btn active" data-mode="shopping" id="btnModeShopping">
-            🛒 Ảnh gửi người đi chợ (Có số kg, trứng &amp; tổng phần)
-          </button>
-          <button type="button" class="mode-btn" data-mode="menu" id="btnModeMenu">
-            📋 Ảnh thực đơn dán tường / gửi khách
-          </button>
-        </div>
-
-        <!-- Các nút tải ảnh SIÊU TO -->
-        <div class="export-actions">
-          <button type="button" class="giant-download-btn" id="btnDownloadImage">
-            📸 TẢI ẢNH VỀ MÁY (ĐỂ GỬI ZALO)
-          </button>
-          <div class="secondary-export-row">
-            <button type="button" class="share-btn" id="btnShareImage" hidden>
-              📤 GỬI TRỰC TIẾP QUA ZALO / CHIA SẺ
-            </button>
-            <button type="button" class="copy-btn" id="btnCopyImage">
-              📋 SAO CHÉP ẢNH (DÁN THẲNG VÀO ZALO)
-            </button>
-            <button type="button" class="save-only-btn" id="btnSaveHistory">
-              💾 LƯU NGAY VÀO DỮ LIỆU
-            </button>
-          </div>
-        </div>
-
-        <!-- Thông báo hướng dẫn sau khi bấm tải ảnh -->
-        <div class="success-guide-box" id="downloadGuideBox" hidden>
-          <div class="success-guide-icon">✅</div>
-          <div>
-            <strong>Đã tải ảnh &amp; lưu dữ liệu thành công!</strong>
-            <p>Ba mở <strong>Zalo</strong> → chọn người đi chợ → bấm <strong>Gửi ảnh</strong> → chọn tấm ảnh mới nhất là xong!</p>
-          </div>
-        </div>
-
-        <!-- Xem trước tấm ảnh thật (Canvas) -->
-        <div class="preview-wrapper">
-          <p class="preview-caption">👇 Hình bên dưới chính là tấm ảnh ba sẽ tải về và gửi đi:</p>
-          <div class="canvas-frame">
-            <canvas id="menuPreviewCanvas"></canvas>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- TAB 2: KHO MÓN QUEN                                       -->
-    <!-- ========================================================= -->
-    <section id="tab-library" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnLibrary" hidden>
-      <div class="card step-card">
-        <div class="step-header">
-          <span class="step-number">🍲</span>
-          <h2 class="step-title">Kho Món Quen Của Căn Tin</h2>
-        </div>
-        <p class="helper-text">
-          Lưu sẵn các món ba hay nấu ở đây. Khi lên thực đơn chỉ cần bấm 1 chạm là thêm vào ngay, không cần gõ lại!
-        </p>
-
-        <!-- Form thêm món vào kho -->
-        <form id="libraryAddForm" class="library-add-form" autocomplete="off">
-          <div class="form-row-main">
-            <div class="input-group grow">
-              <label for="libDishName" class="field-label">Tên món quen mới:</label>
-              <input type="text" id="libDishName" class="big-input" placeholder="VD: Cá thu sốt cà chua" />
-            </div>
-            <div class="input-group cat-select-group">
-              <label for="libDishMode" class="field-label">Kiểu tính:</label>
-              <select id="libDishMode" class="big-input big-select">
-                <option value="weight">⚖️ Tính kg / gram (200g)</option>
-                <option value="count">🥚 Tính theo trứng / cái</option>
-                <option value="note_only">📋 Chỉ ghi tên món</option>
-              </select>
-            </div>
-            <div class="input-group gram-group" id="libAmountGroup">
-              <label for="libDishAmount" class="field-label" id="libAmountLabel">Gram / 1 phần:</label>
-              <input type="number" id="libDishAmount" class="big-input center-num" value="200" min="1" max="5000" inputmode="numeric" />
-            </div>
-            <div class="input-group unit-group" id="libUnitGroup" hidden>
-              <label for="libDishUnit" class="field-label">Đơn vị:</label>
-              <input type="text" id="libDishUnit" class="big-input center-num" value="trứng" />
-            </div>
-            <div class="input-group cat-select-group">
-              <label for="libDishCategory" class="field-label">Loại món:</label>
-              <select id="libDishCategory" class="big-input big-select">
-                <option value="Món mặn">🍖 Món mặn</option>
-                <option value="Món sáng / Kèm">🍳 Món sáng / Kèm</option>
-                <option value="Món xào">🥬 Món xào / Rau</option>
-                <option value="Món canh">🥣 Món canh</option>
-              </select>
-            </div>
-          </div>
-          <button type="submit" class="primary-btn">➕ LƯU MÓN VÀO KHO</button>
-        </form>
-
-        <!-- Lọc & danh sách kho món -->
-        <div class="filter-pills library-filters" id="libraryFilters">
-          <button type="button" class="filter-btn active" data-filter="Tất cả">Tất cả</button>
-          <button type="button" class="filter-btn" data-filter="Món mặn">🍖 Món mặn</button>
-          <button type="button" class="filter-btn" data-filter="Món sáng / Kèm">🍳 Món sáng/Kèm</button>
-          <button type="button" class="filter-btn" data-filter="Món xào">🥬 Món xào</button>
-          <button type="button" class="filter-btn" data-filter="Món canh">🥣 Món canh</button>
-        </div>
-
-        <div id="libraryListContainer" class="library-list">
-          <!-- JS render -->
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- TAB 3: LỊCH SỬ & RÀ SOÁT DỮ LIỆU                          -->
-    <!-- ========================================================= -->
-    <section id="tab-history" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnHistory" hidden>
-      <div class="card step-card">
-        <div class="step-header space-between">
-          <div class="step-header-left">
-            <span class="step-number">📊</span>
-            <h2 class="step-title">Lịch Sử Thực Đơn &amp; Rà Soát Số Liệu</h2>
-          </div>
-          <button type="button" class="excel-export-btn" id="btnExportCsv">
-            📥 Tải File Excel (CSV) Rà Soát
-          </button>
-        </div>
-
-        <p class="helper-text">
-          Toàn bộ thực đơn từng ngày được lưu lại tự động tại đây để rà soát tổng số phần ăn, số ký thịt cá đã mua theo ngày hoặc theo tháng.
-        </p>
-
-        <!-- Thanh lọc rà soát -->
-        <div class="audit-toolbar">
-          <div class="input-group">
-            <label for="historyMonthFilter" class="field-label">Lọc theo tháng:</label>
-            <select id="historyMonthFilter" class="big-input big-select">
+          <div class="stack-form mt-10">
+            <select id="historyMonthFilter" class="mob-input">
               <option value="ALL">Tất cả các tháng</option>
             </select>
-          </div>
-          <div class="input-group grow">
-            <label for="historySearchInput" class="field-label">Tìm món ăn đã nấu:</label>
             <input
               type="text"
               id="historySearchInput"
-              class="big-input"
-              placeholder="Gõ tên món để rà soát... VD: Thịt kho, Cá basa"
+              class="mob-input"
+              placeholder="Tìm tên món... VD: Thịt kho, Cá basa"
             />
           </div>
-        </div>
 
-        <!-- Tổng kết rà soát -->
-        <div class="summary-strip three-cols audit-summary">
-          <div class="summary-item">
-            <span class="summary-label">Số ngày đã lưu</span>
-            <strong class="summary-value" id="auditDayCount">0 ngày</strong>
-          </div>
-          <div class="summary-item amber">
-            <span class="summary-label">Tổng số phần ăn</span>
-            <strong class="summary-value" id="auditTotalPortions">0 phần</strong>
-          </div>
-          <div class="summary-item highlight">
-            <span class="summary-label">Tổng ký nguyên liệu</span>
-            <strong class="summary-value" id="auditTotalKg">0 kg</strong>
+          <div class="audit-stats-grid">
+            <div class="audit-box">
+              <span>Số ngày</span>
+              <strong id="auditDayCount">0</strong>
+            </div>
+            <div class="audit-box amber">
+              <span>Tổng phần</span>
+              <strong id="auditTotalPortions">0</strong>
+            </div>
+            <div class="audit-box green">
+              <span>Tổng kg</span>
+              <strong id="auditTotalKg">0 kg</strong>
+            </div>
           </div>
         </div>
 
         <div id="historyListContainer" class="history-list">
           <!-- JS render -->
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
 
-  <!-- THANH GIM DƯỚI ĐÁY -->
-  <div class="floating-bottom-bar" id="floatingBar" hidden>
-    <div class="floating-info">
-      <strong id="floatingSummary">0 phần • 0 kg</strong>
+    </main>
+
+    <!-- THANH 4 TAB CỐ ĐỊNH DƯỚI ĐÁY KIỂU APP ĐIỆN THOẠI -->
+    <nav class="bottom-nav" role="tablist" aria-label="Thanh điều hướng chính">
+      <button type="button" class="nav-tab active" data-tab="planner" id="navPlanner" role="tab" aria-selected="true">
+        <span class="nav-icon" aria-hidden="true">📋</span>
+        <span class="nav-label">Thực Đơn</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="export" id="navExport" role="tab" aria-selected="false">
+        <span class="nav-icon" aria-hidden="true">📸</span>
+        <span class="nav-label">Xuất Ảnh</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="library" id="navLibrary" role="tab" aria-selected="false">
+        <span class="nav-icon" aria-hidden="true">🍲</span>
+        <span class="nav-label">Món Quen</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="history" id="navHistory" role="tab" aria-selected="false">
+        <span class="nav-icon" aria-hidden="true">📖</span>
+        <span class="nav-label">Lịch Sử</span>
+        <span class="nav-badge" id="historyCountBadge" hidden>0</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- BẢNG TRƯỢT 1: THÊM MÓN (CHỌN NHANH HOẶC GÕ MÓN MỚI)       -->
+  <!-- ========================================================= -->
+  <div class="sheet-backdrop" id="addDishSheet" hidden>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="addSheetTitle">
+      <div class="sheet-head">
+        <h2 id="addSheetTitle" class="sheet-title">Thêm Món Vào Thực Đơn</h2>
+        <button type="button" class="sheet-close-btn" id="btnCloseAddSheet">Đóng ✕</button>
+      </div>
+
+      <!-- Chuyển 2 chế độ đơn giản: Chọn món quen / Gõ món mới -->
+      <div class="segment-control">
+        <button type="button" class="segment-btn active" id="btnAddTabQuick">⚡ Chọn món quen</button>
+        <button type="button" class="segment-btn" id="btnAddTabCustom">✏️ Gõ món mới</button>
+      </div>
+
+      <!-- Tab A: Chọn nhanh 1 chạm -->
+      <div id="addQuickPane" class="sheet-body">
+        <input type="text" id="quickSearchInput" class="mob-input" placeholder="Tìm nhanh món quen..." />
+        <div class="chip-scroll" id="quickPickFilters">
+          <button type="button" class="chip-btn active" data-filter="Tất cả">Tất cả</button>
+          <button type="button" class="chip-btn" data-filter="Món mặn">Món mặn</button>
+          <button type="button" class="chip-btn" data-filter="Món sáng / Kèm">Món sáng</button>
+          <button type="button" class="chip-btn" data-filter="Món xào">Món xào</button>
+          <button type="button" class="chip-btn" data-filter="Món canh">Món canh</button>
+        </div>
+        <div id="quickPickGrid" class="quick-list">
+          <!-- JS render -->
+        </div>
+      </div>
+
+      <!-- Tab B: Tự gõ món mới -->
+      <form id="addDishForm" class="sheet-body stack-form" autocomplete="off" hidden>
+        <div>
+          <label for="dishNameInput" class="field-title">Tên món ăn</label>
+          <input type="text" id="dishNameInput" class="mob-input" placeholder="VD: Thịt kho tiêu, Cá basa kho..." />
+        </div>
+
+        <div>
+          <span class="field-title">Kiểu tính món này</span>
+          <div class="mode-stack">
+            <button type="button" class="mode-choice active" data-mode="weight">⚖️ Tính theo kg / gram (200g/phần)</button>
+            <button type="button" class="mode-choice" data-mode="count">🥚 Tính theo trứng / cái / con</button>
+            <button type="button" class="mode-choice" data-mode="note_only">📋 Chỉ ghi tên (không tính kg)</button>
+          </div>
+        </div>
+
+        <div class="two-col-row" id="addNumbersRow">
+          <div id="addPortionsGroup">
+            <label for="dishPortionsInput" class="field-title">Số phần</label>
+            <input type="number" id="dishPortionsInput" class="mob-input num-center" value="35" min="1" max="5000" inputmode="numeric" />
+          </div>
+          <div id="addWeightAmtGroup">
+            <label for="dishGramInput" class="field-title">Gram / 1 phần</label>
+            <input type="number" id="dishGramInput" class="mob-input num-center" value="200" min="10" max="5000" step="10" inputmode="numeric" />
+          </div>
+          <div id="addCountAmtGroup" hidden>
+            <label for="dishCountPerPortionInput" class="field-title">Mấy cái / phần</label>
+            <input type="number" id="dishCountPerPortionInput" class="mob-input num-center" value="2" min="1" max="100" inputmode="numeric" />
+          </div>
+        </div>
+
+        <div id="addCountUnitGroup" hidden>
+          <label for="dishUnitLabelInput" class="field-title">Tên đơn vị (trứng, con, miếng...)</label>
+          <input type="text" id="dishUnitLabelInput" class="mob-input" value="trứng" />
+        </div>
+
+        <div id="quickGramArea" class="gram-quick-row">
+          <button type="button" class="mini-pill" data-gram="150">150g</button>
+          <button type="button" class="mini-pill active" data-gram="200">200g (Chuẩn)</button>
+          <button type="button" class="mini-pill" data-gram="250">250g</button>
+          <span class="calc-tag" id="addCalcPreview">= 7 kg</span>
+        </div>
+
+        <div>
+          <label for="dishCategorySelect" class="field-title">Loại món</label>
+          <select id="dishCategorySelect" class="mob-input">
+            <option value="Món mặn">🍖 Món mặn</option>
+            <option value="Món sáng / Kèm">🍳 Món sáng / Kèm</option>
+            <option value="Món xào">🥬 Món xào / Rau</option>
+            <option value="Món canh">🥣 Món canh</option>
+          </select>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="saveToLibraryCheck" checked />
+          <span>Lưu vào Kho Món Quen để lần sau bấm chọn nhanh</span>
+        </label>
+
+        <button type="submit" class="full-primary-btn" id="btnAddDishSubmit">➕ Thêm Vào Thực Đơn</button>
+      </form>
     </div>
-    <button type="button" class="floating-cta" id="btnJumpToExport">
-      📸 Tải Ảnh Đi Chợ ↓
-    </button>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- BẢNG TRƯỢT 2: SỬA CHI TIẾT 1 MÓN (TÍNH 2 CHIỀU KG <-> PHẦN)-->
+  <!-- ========================================================= -->
+  <div class="sheet-backdrop" id="editDishSheet" hidden>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
+      <div class="sheet-head">
+        <h2 id="editSheetTitle" class="sheet-title">Chỉnh Sửa Món Ăn</h2>
+        <button type="button" class="sheet-close-btn" id="btnCloseEditSheet">Đóng ✕</button>
+      </div>
+
+      <div class="sheet-body stack-form">
+        <div>
+          <label for="editDishName" class="field-title">Tên món ăn</label>
+          <input type="text" id="editDishName" class="mob-input" />
+        </div>
+
+        <div>
+          <span class="field-title">Kiểu tính món này</span>
+          <div class="three-mode-pills">
+            <button type="button" class="edit-mode-pill" data-mode="weight">⚖️ Kg / gram</button>
+            <button type="button" class="edit-mode-pill" data-mode="count">🥚 Trứng / cái</button>
+            <button type="button" class="edit-mode-pill" data-mode="note_only">📋 Chỉ ghi tên</button>
+          </div>
+        </div>
+
+        <!-- Khối chỉnh 2 chiều KG <-> PHẦN -->
+        <div id="editWeightBox" class="edit-calc-box">
+          <div class="stepper-row">
+            <span class="stepper-label">⚖️ Số kg cần mua</span>
+            <div class="mob-stepper">
+              <button type="button" class="st-btn minus" id="editKgMinus">−1</button>
+              <input type="number" id="editKgInput" class="st-input" step="0.5" min="0" max="1000" inputmode="decimal" />
+              <button type="button" class="st-btn plus" id="editKgPlus">+1</button>
+            </div>
+          </div>
+
+          <div class="stepper-row">
+            <span class="stepper-label">🍱 Số phần ăn</span>
+            <div class="mob-stepper">
+              <button type="button" class="st-btn minus" id="editPorMinus">−5</button>
+              <input type="number" id="editPorInput" class="st-input" min="0" max="5000" inputmode="numeric" />
+              <button type="button" class="st-btn plus" id="editPorPlus">+5</button>
+            </div>
+          </div>
+
+          <div class="stepper-row">
+            <span class="stepper-label">📏 Gram / 1 phần (mặc định 200g)</span>
+            <div class="mob-stepper">
+              <button type="button" class="st-btn minus" id="editGramMinus">−50</button>
+              <input type="number" id="editGramInput" class="st-input" step="10" min="10" max="5000" inputmode="numeric" />
+              <button type="button" class="st-btn plus" id="editGramPlus">+50</button>
+            </div>
+          </div>
+
+          <div class="edit-live-result" id="editWeightSummary">8 kg — 40 phần</div>
+        </div>
+
+        <!-- Khối chỉnh theo TRỨNG / CÁI -->
+        <div id="editCountBox" class="edit-calc-box" hidden>
+          <div class="two-col-row">
+            <div>
+              <label for="editCountPerInput" class="field-title">Mấy cái / phần</label>
+              <input type="number" id="editCountPerInput" class="mob-input num-center" min="1" max="100" inputmode="numeric" />
+            </div>
+            <div>
+              <label for="editCountUnitInput" class="field-title">Đơn vị</label>
+              <input type="text" id="editCountUnitInput" class="mob-input num-center" value="trứng" />
+            </div>
+          </div>
+
+          <div class="stepper-row">
+            <span class="stepper-label">🍱 Số phần ăn</span>
+            <div class="mob-stepper">
+              <button type="button" class="st-btn minus" id="editCountPorMinus">−5</button>
+              <input type="number" id="editCountPorInput" class="st-input" min="0" max="5000" inputmode="numeric" />
+              <button type="button" class="st-btn plus" id="editCountPorPlus">+5</button>
+            </div>
+          </div>
+
+          <div class="edit-live-result" id="editCountSummary">80 trứng — 40 phần</div>
+        </div>
+
+        <!-- Khối chỉ ghi tên -->
+        <div id="editNoteOnlyBox" class="note-only-hint" hidden>
+          Món này chỉ hiện tên trên thực đơn, không cộng vào tổng số phần và tổng ký đi chợ.
+        </div>
+
+        <div>
+          <label for="editDishNote" class="field-title">Ghi chú riêng cho món này (nếu có)</label>
+          <input type="text" id="editDishNote" class="mob-input" placeholder="VD: Lấy thịt ba chỉ ít mỡ..." />
+        </div>
+
+        <div class="edit-sheet-footer">
+          <button type="button" class="delete-dish-btn" id="btnDeleteEditingDish">🗑 Xóa món</button>
+          <button type="button" class="save-edit-btn" id="btnSaveEditingDish">✓ Lưu Xong</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- THÔNG BÁO NỔI (TOAST) -->
   <div id="toastMessage" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <!-- HỘP THOẠI XÁC NHẬN TO RÕ -->
+  <!-- HỘP THOẠI XÁC NHẬN -->
   <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" hidden>
     <div class="modal-box">
       <h3 id="confirmModalTitle" class="modal-title">Xác nhận</h3>
       <p id="confirmModalDesc" class="modal-desc"></p>
       <div class="modal-actions">
-        <button type="button" class="modal-btn cancel" id="btnModalCancel">Không, giữ lại</button>
+        <button type="button" class="modal-btn cancel" id="btnModalCancel">Giữ lại</button>
         <button type="button" class="modal-btn confirm" id="btnModalConfirm">Đồng ý xóa</button>
       </div>
     </div>
