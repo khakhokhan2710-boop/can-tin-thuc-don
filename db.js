@@ -271,9 +271,12 @@ function createLocalFileDB() {
 // ==========================================================
 function createPostgresDB(connectionString) {
   const { Pool } = require('pg');
+  const wantsSsl =
+    /sslmode=(require|verify-ca|verify-full)/i.test(connectionString) ||
+    process.env.PGSSLMODE === 'require';
   const pool = new Pool({
     connectionString,
-    ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false }
+    ssl: wantsSsl ? { rejectUnauthorized: false } : false
   });
 
   return {
